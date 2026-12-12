@@ -1,0 +1,568 @@
+import { Application, Container, Graphics, Text, type TextStyleOptions } from 'pixi.js';
+import { Viewport } from 'pixi-viewport';
+import mapData from '../data/map.json';
+import { CITIES, MOUNTAINS, POIS, RIVER_INFO, STATES } from '../content/geo';
+import type { Bi, LonLat } from '../content/types';
+import { project, projectLine, WORLD_H, WORLD_W } from './projection';
+
+// ---------- feature registry ----------
+
+export type Kind = 'state' | 'river' | 'mountain' | 'peak' | 'city' | 'poi';
+export interface MapFeature {
+  id: string;            // 'river:donau'
+  kind: Kind;
+  name: Bi;
+  facts?: Bi;
+  icon?: string;
+  optional?: boolean;
+  at?: [number, number];        // world position (points)
+  lines?: number[][];           // world polylines (rivers, ridges)
+  rings?: number[][];           // world polygons (states)
+  data?: unknown;
+}
+
+interface MapJson {
+  germany: number[][][][];
+  states: { id: string; polygons: number[][][][] }[];
+  countries: { id: string; polygons: number[][][][] }[];
+  rivers: { id: string; name: Bi; lines: number[][][] }[];
+  lakes: { polygons: number[][][][] }[];
+}
+const MAP = mapData as unknown as MapJson;
+
+const COLORS = {
+  sea: 0xbfe0ec,
+  neighbour: 0xf4efe2,
+  neighbourLine: 0xd8cfb8,
+  stateLine: 0xffffff,
+  river: 0x4a9fd8,
+  riverLit: 0x1e7ce0,
+  ridge: 0x9c7b4f,
+  gold: 0xf4b400,
+  ink: 0x3b3326,
+};
+const FONT = '"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Helvetica Neue", Arial, sans-serif';
+
+interface Label { text: Text; minZ: number; maxZ?: number; feature?: string; size: number; x: number; y: number; ox: number; oy: number }
+
+export class MapView {
+  readonly app: Application;
+  viewport!: Viewport;
+  readonly features = new Map<string, MapFeature>();
+  readonly lit = new Set<string>();
+  visited = new Set<string>();
+  withPhotos = new Set<string>();
+  lang: 'zh' | 'de' = 'zh';
+  onSelect: (f: MapFeature | null) => void = () => {};
+
+  private fitScale = 1;
+  private lastStrokeScale = 0;
+  private layers: Record<string, Container> = {};
+  private stateGfx = new Map<string, Graphics>();
+  private riverGfx!: Graphics;
+  private litGfx!: Graphics;
+  private routeGfx!: Graphics;
+  private pointNodes = new Map<string, Container>();
+  private labels: Label[] = [];
+  private pulses: { g: Graphics; t: number; x: number; y: number }[] = [];
+  private selected: string | null = null;
+  private route: { pts: number[]; progress: number } | null = null;
+
+  constructor(app: Application) {
+    this.app = app;
+  }
+
+  get zoom() { return this.viewport.scale.x / this.fitScale; }
+
+  build() {
+    const { app } = this;
+    const vp = new Viewport({
+      screenWidth: app.screen.width,
+      screenHeight: app.screen.height,
+      worldWidth: WORLD_W,
+      worldHeight: WORLD_H,
+      events: app.renderer.events,
+    });
+    this.viewport = vp;
+    app.stage.addChild(vp);
+    vp.drag().pinch({ percent: 1.4 }).wheel({ smooth: 4 }).decelerate({ friction: 0.93 });
+
+    for (const name of ['base', 'states', 'terrain', 'water', 'lit', 'route', 'places', 'labels', 'fx']) {
+      this.layers[name] = vp.addChild(new Container());
+    }
+    this.layers.labels.eventMode = 'none';
+    this.layers.fx.eventMode = 'none';
+
+    this.drawBase();
+    this.drawStates();
+    this.drawMountains();
+    this.drawWater();
+    this.litGfx = this.layers.lit.addChild(new Graphics());
+    this.routeGfx = this.layers.route.addChild(new Graphics());
+    this.drawPlaces();
+
+    this.fit();
+    vp.on('zoomed', () => this.onZoom());
+    vp.on('clicked', (e) => this.handleTap(e.world.x, e.world.y));
+    app.ticker.add((t) => this.tick(t.deltaMS));
+    window.addEventListener('resize', () => this.resize());
+    this.onZoom(true);
+  }
+
+  // ---------- drawing ----------
+
+  private drawBase() {
+    const g = this.layers.base.addChild(new Graphics());
+    g.rect(-2000, -2000, WORLD_W + 4000, WORLD_H + 4000).fill(COLORS.sea);
+    for (const c of MAP.countries) {
+      for (const poly of c.polygons) g.poly(projectLine(poly[0])).fill(COLORS.neighbour).stroke({ width: 2, color: COLORS.neighbourLine });
+    }
+    // Soft shadow under Germany so it lifts off the page like a game board.
+    const shadow = this.layers.base.addChild(new Graphics());
+    for (const poly of MAP.germany) shadow.poly(projectLine(poly[0]).map((v, i) => v + (i % 2 ? 10 : 6))).fill({ color: 0x6b5a3a, alpha: 0.25 });
+  }
+
+  private drawStates() {
+    for (const s of MAP.states) {
+      const info = STATES.find((x) => x.id === s.id)!;
+      const rings = s.polygons.map((p) => projectLine(p[0]));
+      const g = this.layers.states.addChild(new Graphics());
+      this.stateGfx.set(s.id, g);
+      const f: MapFeature = {
+        id: 'state:' + s.id, kind: 'state', name: info.name, rings, data: info,
+        facts: { zh: `首府：${CITIES.find((c) => c.id === info.capital)?.name.zh ?? ''}`, de: `Hauptstadt: ${CITIES.find((c) => c.id === info.capital)?.name.de ?? ''}` },
+      };
+      this.features.set(f.id, f);
+      // Label at the centre of the largest ring.
+      const big = rings.reduce((a, b) => (b.length > a.length ? b : a));
+      const [cx, cy] = info.labelAt ? project(info.labelAt) : centroid(big);
+      const small = s.id === 'hb' || s.id === 'hh' || s.id === 'be';
+      if (!small) this.addLabel(f.id, info.name, cx, cy, { fontSize: 15, fill: 0x8a7a5c, fontWeight: '600', letterSpacing: 1 }, 0, 3.2);
+    }
+    this.redrawStates();
+  }
+
+  private redrawStates() {
+    const w = 2.2 / this.viewport.scale.x;
+    for (const s of MAP.states) {
+      const info = STATES.find((x) => x.id === s.id)!;
+      const g = this.stateGfx.get(s.id)!;
+      const litOn = this.lit.has('state:' + s.id);
+      const sel = this.selected === 'state:' + s.id;
+      g.clear();
+      for (const ring of this.features.get('state:' + s.id)!.rings!) {
+        g.poly(ring).fill({ color: litOn ? brighten(info.color) : info.color })
+          .stroke({ width: sel ? w * 3 : w, color: sel ? COLORS.gold : COLORS.stateLine });
+      }
+    }
+  }
+
+  private drawMountains() {
+    const g = this.layers.terrain.addChild(new Graphics());
+    for (const m of MOUNTAINS) {
+      const line = projectLine(m.ridge);
+      const f: MapFeature = { id: 'mountain:' + m.id, kind: 'mountain', name: m.name, facts: m.facts, lines: [line], data: m };
+      this.features.set(f.id, f);
+      g.poly(line, false).stroke({ width: 34, color: COLORS.ridge, alpha: 0.18, cap: 'round', join: 'round' });
+      g.poly(line, false).stroke({ width: 16, color: COLORS.ridge, alpha: 0.18, cap: 'round', join: 'round' });
+      // Little mountain glyphs along the ridge.
+      for (let i = 0; i < line.length - 2; i += 2) {
+        const x = (line[i] + line[i + 2]) / 2, y = (line[i + 1] + line[i + 3]) / 2;
+        triangle(g, x, y, 9);
+      }
+      const mid = Math.floor(line.length / 4) * 2;
+      this.addLabel(f.id, m.name, line[mid], line[mid + 1], { fontSize: 13, fill: 0x7a5c32, fontStyle: 'italic' }, 1.15, undefined, 0, 12);
+      if (m.peak) {
+        const [x, y] = project(m.peak.at);
+        const pf: MapFeature = {
+          id: 'peak:' + m.id, kind: 'peak', at: [x, y], icon: '⛰️',
+          name: m.peak.name, facts: { zh: `${m.peak.name.zh}，海拔 ${m.peak.height} 米。`, de: `${m.peak.name.de}, ${m.peak.height} m hoch.` },
+        };
+        this.features.set(pf.id, pf);
+        this.addPoint(pf, 18);
+        this.addLabel(pf.id, { zh: `${m.peak.name.zh} ${m.peak.height}m`, de: `${m.peak.name.de} ${m.peak.height} m` }, x, y, { fontSize: 11, fill: 0x7a5c32 }, 2.4, undefined, 0, 16);
+      }
+    }
+  }
+
+  private drawWater() {
+    const lakes = this.layers.water.addChild(new Graphics());
+    for (const l of MAP.lakes) for (const p of l.polygons) lakes.poly(projectLine(p[0])).fill(COLORS.sea).stroke({ width: 1, color: COLORS.river, alpha: 0.6 });
+    this.riverGfx = this.layers.water.addChild(new Graphics());
+    for (const r of MAP.rivers) {
+      const lines = r.lines.map((l) => projectLine(l));
+      const info = RIVER_INFO.find((x) => x.id === r.id);
+      const f: MapFeature = { id: 'river:' + r.id, kind: 'river', name: r.name, facts: info?.facts, lines };
+      this.features.set(f.id, f);
+      // Label on the longest line, near its middle.
+      const L = lines.reduce((a, b) => (b.length > a.length ? b : a));
+      const i = Math.floor(L.length / 4) * 2;
+      const major = ['rhein', 'donau', 'elbe', 'weser', 'main'].includes(r.id);
+      this.addLabel(f.id, r.name, L[i], L[i + 1], { fontSize: major ? 13 : 11, fill: 0x2a6fa8, fontStyle: 'italic' }, major ? 1.2 : 2.2, undefined, 0, -34);
+    }
+  }
+
+  private redrawWater() {
+    const s = this.viewport.scale.x;
+    const g = this.riverGfx;
+    g.clear();
+    for (const r of MAP.rivers) {
+      const major = ['rhein', 'donau', 'elbe', 'weser', 'main', 'oder', 'mosel', 'inn'].includes(r.id);
+      const f = this.features.get('river:' + r.id)!;
+      const w = Math.max(major ? 3.2 : 2, (major ? 4 : 2.4) / s * (this.zoom > 3 ? 1.2 : 1));
+      for (const l of f.lines!) g.poly(l, false).stroke({ width: Math.min(w, major ? 7 : 4.5), color: COLORS.river, cap: 'round', join: 'round' });
+    }
+  }
+
+  private drawPlaces() {
+    for (const c of CITIES) {
+      const [x, y] = project(c.at);
+      const f: MapFeature = { id: 'city:' + c.id, kind: 'city', name: c.name, facts: c.facts, at: [x, y], data: c };
+      this.features.set(f.id, f);
+      const node = new Container();
+      node.position.set(x, y);
+      const g = node.addChild(new Graphics());
+      if (c.rank === 1) {
+        g.circle(0, 0, 13).fill({ color: 0xffffff }).stroke({ width: 4, color: 0xd9534f });
+        g.circle(0, 0, 5).fill(0xd9534f);
+      } else if (c.id === 'berlin') {
+        g.star(0, 0, 5, 11, 5).fill(0xd9534f).stroke({ width: 2, color: 0xffffff });
+      } else {
+        g.circle(0, 0, c.rank === 2 ? 6 : 4.5).fill(0x5b4b36).stroke({ width: 2, color: 0xffffff });
+      }
+      this.layers.places.addChild(node);
+      this.pointNodes.set(f.id, node);
+      const fs = c.rank === 1 ? 17 : c.rank === 2 ? 13 : 12;
+      const dx = c.labelSide === 'left' ? -52 : c.labelSide === 'right' ? 56 : 0;
+      const dy = c.labelSide ? -18 : c.rank === 1 ? 16 : 9;
+      this.addLabel(f.id, c.name, x, y, { fontSize: fs, fill: COLORS.ink, fontWeight: c.rank === 1 ? '700' : '500' }, c.rank === 1 ? 0 : c.rank === 2 ? 1.4 : 2.3, undefined, dx, dy);
+    }
+    for (const p of POIS) {
+      const [x, y] = project(p.at);
+      const f: MapFeature = { id: 'poi:' + p.id, kind: 'poi', name: p.name, facts: p.facts, icon: p.icon, optional: p.optional, at: [x, y], data: p };
+      this.features.set(f.id, f);
+      this.addPoint(f, 26);
+      this.addLabel(f.id, p.name, x, y, { fontSize: 11, fill: 0x5b4b36 }, 3.2, undefined, 0, 16);
+    }
+  }
+
+  private addPoint(f: MapFeature, size: number) {
+    const node = new Container();
+    node.position.set(...f.at!);
+    const disc = node.addChild(new Graphics());
+    disc.label = 'disc';
+    const icon = node.addChild(new Text({ text: f.icon ?? '•', style: { fontSize: size * 2, fontFamily: FONT }, resolution: 2 }));
+    icon.anchor.set(0.5);
+    icon.scale.set(0.5);
+    const badge = node.addChild(new Text({ text: '📷', style: { fontSize: 26, fontFamily: FONT }, resolution: 2 }));
+    badge.label = 'badge';
+    badge.anchor.set(0, 1);
+    badge.scale.set(0.5);
+    badge.position.set(size * 0.35, -size * 0.25);
+    badge.visible = false;
+    node.label = String(size);
+    this.layers.places.addChild(node);
+    this.pointNodes.set(f.id, node);
+  }
+
+  private addLabel(feature: string | undefined, name: Bi, x: number, y: number, style: TextStyleOptions, minZ: number, maxZ?: number, ox = 0, oy = 0) {
+    const size = (style.fontSize as number) ?? 12;
+    const t = new Text({
+      text: name.zh + '\n' + name.de,
+      style: { fontFamily: FONT, align: 'center', lineHeight: size * 2.3, stroke: { color: 0xffffff, width: 4, join: 'round' }, ...style, fontSize: size * 2 },
+      resolution: 1.5,
+    });
+    t.anchor.set(0.5, 0);
+    t.position.set(x, y);
+    this.layers.labels.addChild(t);
+    this.labels.push({ text: t, minZ, maxZ, feature, size, x, y, ox, oy });
+  }
+
+  // ---------- zoom / LOD ----------
+
+  fit() {
+    const vp = this.viewport;
+    const sx = vp.screenWidth / 1700, sy = (vp.screenHeight - 90) / 2250;
+    this.fitScale = Math.min(sx, sy);
+    vp.clampZoom({ minScale: this.fitScale * 0.7, maxScale: this.fitScale * 14 });
+    vp.setZoom(this.fitScale, true);
+    vp.moveCenter(1200, 1520);
+  }
+
+  resize() {
+    this.app.renderer.resize(window.innerWidth, window.innerHeight);
+    this.viewport.resize(window.innerWidth, window.innerHeight, WORLD_W, WORLD_H);
+    this.fit();
+    this.onZoom(true);
+  }
+
+  private onZoom(force = false) {
+    const s = this.viewport.scale.x;
+    const z = this.zoom;
+    // Labels and icons keep a constant on-screen size (slightly growing as you zoom in).
+    const k = (1 / s) * Math.min(1.35, 0.8 + z * 0.08);
+    for (const l of this.labels) {
+      l.text.scale.set(k * 0.5);
+      l.text.position.set(l.x + l.ox * k, l.y + l.oy * k);
+      const forced = l.feature && (this.lit.has(l.feature) || this.selected === l.feature);
+      l.text.visible = !!forced || (z >= l.minZ && (l.maxZ === undefined || z <= l.maxZ));
+    }
+    for (const [id, node] of this.pointNodes) {
+      const f = this.features.get(id)!;
+      node.scale.set(k);
+      if (f.kind === 'poi' || f.kind === 'peak') {
+        const show = this.lit.has(id) || this.visited.has(id) || this.selected === id || z >= (f.kind === 'peak' ? 1.8 : 1.5);
+        node.visible = show;
+        this.stylePoint(id, node);
+      } else if (f.kind === 'city') {
+        const rank = (f.data as { rank: number }).rank;
+        node.visible = rank <= 2 || z >= 2.0 || this.lit.has(id);
+      }
+    }
+    if (force || Math.abs(s / this.lastStrokeScale - 1) > 0.12) {
+      this.lastStrokeScale = s;
+      this.redrawStates();
+      this.redrawWater();
+      this.redrawLit();
+      this.redrawRoute();
+    }
+  }
+
+  private stylePoint(id: string, node: Container) {
+    const f = this.features.get(id)!;
+    const size = Number(node.label);
+    const disc = node.getChildByLabel('disc') as Graphics;
+    const badge = node.getChildByLabel('badge') as Text;
+    const done = !f.optional || this.visited.has(id) || this.lit.has(id);
+    disc.clear();
+    disc.circle(0, 0, size * 0.62).fill({ color: done ? 0xffffff : 0xdedede, alpha: 0.92 })
+      .stroke({ width: this.visited.has(id) ? 3.5 : 2, color: this.visited.has(id) ? COLORS.gold : this.selected === id ? COLORS.gold : 0x9a8a70 });
+    (node.children[1] as Text).alpha = done ? 1 : 0.45;
+    badge.visible = this.withPhotos.has(id);
+  }
+
+  refreshPoints() { this.onZoom(true); }
+
+  // ---------- highlight / selection ----------
+
+  highlight(id: string, pulse = true) {
+    const f = this.features.get(id);
+    if (!f) return;
+    this.lit.add(id);
+    if (pulse) {
+      const [x, y] = this.anchorOf(f);
+      const g = this.layers.fx.addChild(new Graphics());
+      this.pulses.push({ g, t: 0, x, y });
+    }
+    this.onZoom(true);
+  }
+
+  clearLit() { this.lit.clear(); this.onZoom(true); }
+
+  select(id: string | null) {
+    this.selected = id;
+    this.onZoom(true);
+  }
+
+  private redrawLit() {
+    const g = this.litGfx;
+    const s = this.viewport.scale.x;
+    g.clear();
+    for (const id of this.lit) {
+      const f = this.features.get(id)!;
+      if (f.kind === 'river') {
+        for (const l of f.lines!) {
+          g.poly(l, false).stroke({ width: Math.max(10, 12 / s), color: 0x9fd8ff, alpha: 0.55, cap: 'round', join: 'round' });
+          g.poly(l, false).stroke({ width: Math.max(4, 5 / s), color: COLORS.riverLit, cap: 'round', join: 'round' });
+        }
+      } else if (f.kind === 'mountain') {
+        g.poly(f.lines![0], false).stroke({ width: 40, color: COLORS.gold, alpha: 0.35, cap: 'round', join: 'round' });
+      } else if (f.kind === 'state') {
+        for (const r of f.rings!) g.poly(r).stroke({ width: Math.max(3, 4 / s), color: COLORS.gold, alpha: 0.9 });
+      }
+    }
+    if (this.selected) {
+      const f = this.features.get(this.selected);
+      if (f?.kind === 'river') for (const l of f.lines!) g.poly(l, false).stroke({ width: Math.max(6, 8 / s), color: COLORS.gold, alpha: 0.8, cap: 'round' });
+      if (f?.kind === 'mountain') g.poly(f.lines![0], false).stroke({ width: 44, color: COLORS.gold, alpha: 0.45, cap: 'round', join: 'round' });
+    }
+  }
+
+  anchorOf(f: MapFeature): [number, number] {
+    if (f.at) return f.at;
+    if (f.lines) { const l = f.lines.reduce((a, b) => (b.length > a.length ? b : a)); const i = Math.floor(l.length / 4) * 2; return [l[i], l[i + 1]]; }
+    if (f.rings) return centroid(f.rings.reduce((a, b) => (b.length > a.length ? b : a)));
+    return [0, 0];
+  }
+
+  // ---------- route ----------
+
+  setRoute(path: LonLat[], progress: number) {
+    this.route = { pts: projectLine(path), progress };
+    this.redrawRoute();
+  }
+  setRouteProgress(progress: number) {
+    if (!this.route) return;
+    this.route.progress = progress;
+    this.redrawRoute();
+  }
+  private redrawRoute() {
+    const g = this.routeGfx;
+    g.clear();
+    if (!this.route) return;
+    const s = this.viewport.scale.x;
+    const { pts, progress } = this.route;
+    g.poly(pts, false).stroke({ width: Math.max(5, 6 / s), color: 0xffffff, alpha: 0.9, cap: 'round', join: 'round' });
+    // Dotted planned route.
+    const step = Math.max(14, 16 / s);
+    const total = polylineLength(pts);
+    for (let d = 0; d < total; d += step) {
+      const [x, y] = pointAt(pts, d / total);
+      g.circle(x, y, Math.max(2, 2.4 / s)).fill({ color: 0xd9534f, alpha: 0.7 });
+    }
+    if (progress > 0) {
+      const done = subPolyline(pts, progress);
+      g.poly(done, false).stroke({ width: Math.max(6, 7 / s), color: 0xd9534f, cap: 'round', join: 'round' });
+    }
+  }
+
+  // ---------- hit testing ----------
+
+  private handleTap(x: number, y: number) {
+    const f = this.hitTest(x, y);
+    this.onSelect(f);
+  }
+
+  hitTest(x: number, y: number): MapFeature | null {
+    const s = this.viewport.scale.x;
+    const px = (n: number) => n / s; // screen px -> world units
+    let best: MapFeature | null = null, bestD = Infinity;
+    // Points first (icons sit on top).
+    for (const [id, node] of this.pointNodes) {
+      if (!node.visible) continue;
+      const f = this.features.get(id)!;
+      const d = Math.hypot(f.at![0] - x, f.at![1] - y);
+      const r = px(f.kind === 'city' ? 22 : 24);
+      if (d < r && d < bestD) { best = f; bestD = d; }
+    }
+    if (best) return best;
+    for (const f of this.features.values()) {
+      if (f.kind !== 'river') continue;
+      for (const l of f.lines!) { const d = distToPolyline(l, x, y); if (d < px(14) && d < bestD) { best = f; bestD = d; } }
+    }
+    if (best) return best;
+    for (const f of this.features.values()) {
+      if (f.kind !== 'mountain') continue;
+      const d = distToPolyline(f.lines![0], x, y);
+      if (d < Math.max(20, px(12)) && d < bestD) { best = f; bestD = d; }
+    }
+    if (best) return best;
+    // States: test in reverse draw order so Berlin/Bremen win over the state around them.
+    const states = [...MAP.states].reverse();
+    for (const s2 of states) {
+      const f = this.features.get('state:' + s2.id)!;
+      if (f.rings!.some((r) => pointInRing(r, x, y))) return f;
+    }
+    return null;
+  }
+
+  // ---------- animation ----------
+
+  private tick(dt: number) {
+    for (const p of this.pulses) {
+      p.t += dt / 1000;
+      const k = p.t / 1.4;
+      const s = this.viewport.scale.x;
+      p.g.clear();
+      for (let i = 0; i < 2; i++) {
+        const kk = k - i * 0.25;
+        if (kk <= 0 || kk >= 1) continue;
+        p.g.circle(p.x, p.y, (14 + 70 * kk) / s).stroke({ width: 5 / s, color: COLORS.gold, alpha: 1 - kk });
+      }
+    }
+    this.pulses = this.pulses.filter((p) => { if (p.t > 1.8) { p.g.destroy(); return false; } return true; });
+  }
+
+  /** Smoothly fly the camera. */
+  flyTo(x: number, y: number, zoom?: number, time = 1200) {
+    this.viewport.animate({
+      position: { x, y },
+      scale: zoom ? this.fitScale * zoom : undefined,
+      time,
+      ease: 'easeInOutSine',
+      removeOnInterrupt: true,
+      callbackOnComplete: () => this.onZoom(true),
+    });
+  }
+
+  addFx<T extends Container>(c: T): T { return this.layers.fx.addChild(c); }
+  get scale() { return this.viewport.scale.x; }
+}
+
+// ---------- geometry helpers ----------
+
+function centroid(r: number[]): [number, number] {
+  let a = 0, cx = 0, cy = 0;
+  for (let i = 0; i < r.length; i += 2) {
+    const j = (i + 2) % r.length;
+    const f = r[i] * r[j + 1] - r[j] * r[i + 1];
+    a += f; cx += (r[i] + r[j]) * f; cy += (r[i + 1] + r[j + 1]) * f;
+  }
+  a *= 0.5;
+  return a ? [cx / (6 * a), cy / (6 * a)] : [r[0], r[1]];
+}
+function pointInRing(r: number[], x: number, y: number) {
+  let inside = false;
+  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
+    const xi = r[i], yi = r[i + 1], xj = r[j], yj = r[j + 1];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function distToPolyline(l: number[], x: number, y: number) {
+  let best = Infinity;
+  for (let i = 0; i < l.length - 2; i += 2) {
+    const ax = l[i], ay = l[i + 1], bx = l[i + 2], by = l[i + 3];
+    const dx = bx - ax, dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    best = Math.min(best, Math.hypot(ax + t * dx - x, ay + t * dy - y));
+  }
+  return best;
+}
+export function polylineLength(l: number[]) {
+  let d = 0;
+  for (let i = 0; i < l.length - 2; i += 2) d += Math.hypot(l[i + 2] - l[i], l[i + 3] - l[i + 1]);
+  return d;
+}
+export function pointAt(l: number[], t: number): [number, number] {
+  const total = polylineLength(l);
+  let target = Math.max(0, Math.min(1, t)) * total;
+  for (let i = 0; i < l.length - 2; i += 2) {
+    const seg = Math.hypot(l[i + 2] - l[i], l[i + 3] - l[i + 1]);
+    if (target <= seg) { const k = seg ? target / seg : 0; return [l[i] + (l[i + 2] - l[i]) * k, l[i + 1] + (l[i + 3] - l[i + 1]) * k]; }
+    target -= seg;
+  }
+  return [l[l.length - 2], l[l.length - 1]];
+}
+function subPolyline(l: number[], t: number) {
+  const total = polylineLength(l);
+  let target = t * total;
+  const out = [l[0], l[1]];
+  for (let i = 0; i < l.length - 2; i += 2) {
+    const seg = Math.hypot(l[i + 2] - l[i], l[i + 3] - l[i + 1]);
+    if (target <= seg) { const k = seg ? target / seg : 0; out.push(l[i] + (l[i + 2] - l[i]) * k, l[i + 1] + (l[i + 3] - l[i + 1]) * k); return out; }
+    out.push(l[i + 2], l[i + 3]);
+    target -= seg;
+  }
+  return out;
+}
+function triangle(g: Graphics, x: number, y: number, s: number) {
+  g.poly([x - s, y + s * 0.6, x, y - s * 0.9, x + s, y + s * 0.6]).fill({ color: 0x9c7b4f, alpha: 0.75 });
+  g.poly([x - s * 0.35, y - s * 0.38, x, y - s * 0.9, x + s * 0.35, y - s * 0.38]).fill({ color: 0xffffff, alpha: 0.9 });
+}
+function brighten(c: number) {
+  const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+  const m = (v: number) => Math.round(v + (255 - v) * 0.15);
+  // Warm gold tint for lit states.
+  return (m(Math.min(255, r + 12)) << 16) | (m(g) << 8) | Math.round(b * 0.82);
+}

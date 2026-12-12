@@ -1,0 +1,292 @@
+import './style.css';
+import { Application } from 'pixi.js';
+import { MapView, type MapFeature } from './map/MapView';
+import { StoryPlayer } from './story/StoryPlayer';
+import { speak, stopSpeaking } from './story/speech';
+import { LEGS } from './content/legs';
+import { STATES } from './content/geo';
+import type { StateInfo } from './content/types';
+import * as store from './store';
+
+type Lang = 'zh' | 'de';
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+
+let lang: Lang = 'zh';
+let crests: Record<string, store.CrestRec> = {};
+const KIND_LABEL: Record<string, [string, string]> = {
+  state: ['联邦州', 'Bundesland'], river: ['河流', 'Fluss'], mountain: ['山脉', 'Gebirge'],
+  peak: ['山峰', 'Berg'], city: ['城市', 'Stadt'], poi: ['地点', 'Ort'],
+};
+const KIND_ICON: Record<string, string> = { state: '🗺️', river: '🌊', mountain: '⛰️', peak: '🏔️', city: '🏙️', poi: '📍' };
+
+async function boot() {
+  const app = new Application();
+  await app.init({
+    resizeTo: window, background: 0xbfe0ec, antialias: true,
+    resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true,
+  });
+  $('map').appendChild(app.canvas);
+
+  const map = new MapView(app);
+  map.build();
+  (window as unknown as { __map: MapView }).__map = map;
+
+  map.visited = new Set(Object.keys(await store.getVisits()));
+  map.withPhotos = await store.allPhotoFeatureIds();
+  crests = await store.getCrests();
+  map.refreshPoints();
+  renderCrestCount();
+  renderPages(await store.kvGet<number[]>('pages') ?? []);
+
+  // ---- story player ----
+  const leg = LEGS[0];
+  const player = new StoryPlayer(map, leg, {
+    onCue: (i) => {
+      showSubtitle(leg.cues[i].text);
+      for (const id of leg.cues[i].highlight) if (id.startsWith('state:')) passState(id.slice(6));
+    },
+    onState: (playing) => {
+      $('btn-play').querySelector('.ico')!.textContent = playing ? '⏸' : '▶';
+      $('btn-play').querySelector('.lbl')!.textContent = playing ? '暂停' : player.cueIndex >= 0 ? '继续' : '播放第①章';
+    },
+    onFinish: async () => {
+      const pages = (await store.kvGet<number[]>('pages')) ?? [];
+      if (!pages.includes(leg.chapter)) pages.push(leg.chapter);
+      await store.kvSet('pages', pages);
+      renderPages(pages);
+      showFinale(leg.finale);
+      $('btn-play').querySelector('.lbl')!.textContent = '再听一遍';
+    },
+  });
+
+  $('btn-play').onclick = () => (player.isPlaying ? player.pause() : player.play());
+  $('sub-prev').onclick = () => player.jump(player.cueIndex - 1);
+  $('sub-next').onclick = () => player.jump(player.cueIndex + 1);
+  $('btn-lang').onclick = () => {
+    lang = lang === 'zh' ? 'de' : 'zh';
+    player.lang = lang; map.lang = lang;
+    $('btn-lang').textContent = lang === 'zh' ? '中文' : 'Deutsch';
+    if (player.cueIndex >= 0) showSubtitle(leg.cues[player.cueIndex].text);
+    if (player.isPlaying) player.jump(player.cueIndex);
+  };
+  $('btn-home').onclick = () => { map.fit(); map.select(null); closeCard(); };
+  $('btn-crests').onclick = () => openCrestBook();
+
+  // ---- feature card ----
+  map.onSelect = (f) => {
+    if (!f) { map.select(null); closeCard(); return; }
+    map.select(f.id);
+    openCard(f);
+  };
+
+  async function passState(id: string) {
+    if (crests[id]?.passedAt) return;
+    crests = await store.updateCrest(id, { passedAt: Date.now() });
+    const s = STATES.find((x) => x.id === id)!;
+    toast(`🛡️ 经过${s.name.zh}！州徽出现了，答对小问题就能点亮。`);
+    renderCrestCount();
+  }
+
+  async function openCard(f: MapFeature) {
+    const card = $('card');
+    card.hidden = false;
+    const [kzh, kde] = KIND_LABEL[f.kind];
+    const isState = f.kind === 'state';
+    const st = isState ? (f.data as StateInfo) : null;
+    const visited = map.visited.has(f.id);
+    card.innerHTML = `
+      <button class="card-close" aria-label="关闭">✕</button>
+      <div class="card-head">
+        <div class="card-icon">${isState ? crestSvg(st!, 'lit', 48) : esc(f.icon ?? KIND_ICON[f.kind])}</div>
+        <div>
+          <div class="card-kind">${kzh} · ${kde}</div>
+          <div class="card-name">${esc(f.name.zh)}</div>
+          <div class="card-name-de">${esc(f.name.de)}</div>
+        </div>
+      </div>
+      ${f.facts ? `<div class="card-facts"><div>${esc(f.facts.zh)}</div><div class="de">${esc(f.facts.de)}</div></div>` : ''}
+      <div class="row">
+        <button class="btn" data-act="read">🔊 ${lang === 'zh' ? '朗读' : 'Vorlesen'}</button>
+        ${f.kind === 'poi' || f.kind === 'city' || f.kind === 'peak'
+          ? `<button class="btn ${visited ? 'done' : 'go'}" data-act="visit">${visited ? '✅ 来过啦 · Waren hier' : '📍 我们到了！打卡'}</button>` : ''}
+      </div>
+      ${isState ? crestBlock(st!) : ''}
+      <h4>📷 照片 · Fotos</h4>
+      <div class="photos" id="photos"></div>
+      <h4>❓ 我的问题 · Meine Fragen</h4>
+      <ol class="qlist" id="qlist"></ol>
+      <div class="qadd"><input id="qinput" placeholder="${lang === 'zh' ? '写下一个问题…' : 'Eine Frage aufschreiben…'}" /><button class="btn" data-act="addq">＋</button></div>
+    `;
+    card.querySelector<HTMLButtonElement>('.card-close')!.onclick = () => { map.select(null); closeCard(); };
+    card.querySelector<HTMLButtonElement>('[data-act=read]')!.onclick = () => {
+      const t = f.facts ? f.facts[lang] : '';
+      speak(`${f.name[lang]}。${t}`, lang, 5);
+    };
+    const visitBtn = card.querySelector<HTMLButtonElement>('[data-act=visit]');
+    if (visitBtn) visitBtn.onclick = async () => {
+      const on = !map.visited.has(f.id);
+      await store.setVisit(f.id, on);
+      if (on) { map.visited.add(f.id); map.highlight(f.id); toast(`✨ 打卡成功：${f.name.zh}`); } else map.visited.delete(f.id);
+      map.refreshPoints();
+      openCard(f);
+    };
+    card.querySelector<HTMLButtonElement>('[data-act=addq]')!.onclick = async () => {
+      const input = $('qinput') as HTMLInputElement;
+      const text = input.value.trim();
+      if (!text) return;
+      await store.addQuestion({ featureId: f.id, text, time: Date.now() });
+      input.value = '';
+      renderQuestions(f.id);
+    };
+    if (isState) wireCrestQuiz(st!, () => openCard(f));
+    renderPhotos(f.id);
+    renderQuestions(f.id);
+  }
+
+  async function renderPhotos(fid: string) {
+    const box = $('photos');
+    const photos = await store.photosFor(fid);
+    box.innerHTML = '';
+    for (const p of photos) {
+      const img = document.createElement('img');
+      img.src = URL.createObjectURL(p.blob);
+      box.appendChild(img);
+    }
+    const add = document.createElement('label');
+    add.className = 'photo-add';
+    add.innerHTML = `＋<input type="file" accept="image/*" multiple />`;
+    add.querySelector('input')!.onchange = async (e) => {
+      const files = (e.target as HTMLInputElement).files;
+      if (!files) return;
+      for (const file of Array.from(files)) await store.addPhoto(fid, file);
+      map.withPhotos.add(fid);
+      map.refreshPoints();
+      renderPhotos(fid);
+    };
+    box.appendChild(add);
+  }
+
+  async function renderQuestions(fid: string) {
+    const qs = (await store.getQuestions()).filter((q) => q.featureId === fid);
+    $('qlist').innerHTML = qs.length ? qs.map((q) => `<li>${esc(q.text)}</li>`).join('') : `<li style="opacity:.5;list-style:none;margin-left:-20px">还没有问题。看到什么好奇的，就写下来！</li>`;
+  }
+
+  function crestBlock(s: StateInfo) {
+    const rec = crests[s.id] ?? {};
+    const state = rec.litAt ? 'lit' : rec.passedAt ? 'passed' : 'off';
+    const status = rec.litAt ? '✨ 已点亮' : rec.passedAt ? '经过了，答对小问题就能点亮' : '还没经过这个州';
+    return `
+      <div class="crest-box">
+        ${crestSvg(s, state, 74)}
+        <div><b>州徽 · Wappen</b><p>${esc(s.crest.story.zh)}</p><p style="opacity:.65;font-size:13px">${esc(s.crest.story.de)}</p></div>
+      </div>
+      <div class="quiz" id="crest-quiz" data-state="${s.id}">
+        <div class="quiz-msg">${status}</div>
+        ${rec.litAt ? '' : `<div class="quiz-q">哪一个是${esc(s.name.zh)}的州徽？<br><small style="opacity:.6">Welches ist das Wappen von ${esc(s.name.de)}?</small></div><div class="quiz-opts"></div>`}
+      </div>`;
+  }
+
+  function wireCrestQuiz(s: StateInfo, refresh: () => void) {
+    const box = document.querySelector('#crest-quiz .quiz-opts');
+    if (!box) return;
+    const others = STATES.filter((x) => x.id !== s.id).sort(() => Math.random() - 0.5).slice(0, 2);
+    const opts = [s, ...others].sort(() => Math.random() - 0.5);
+    for (const o of opts) {
+      const b = document.createElement('button');
+      b.innerHTML = crestSvg(o, 'lit', 58);
+      b.onclick = async () => {
+        const msg = document.querySelector('#crest-quiz .quiz-msg')!;
+        if (o.id === s.id) {
+          b.classList.add('right');
+          crests = await store.updateCrest(s.id, { passedAt: crests[s.id]?.passedAt ?? Date.now(), litAt: Date.now() });
+          renderCrestCount();
+          map.highlight('state:' + s.id);
+          toast(`✨ ${s.name.zh}的州徽点亮了！`);
+          setTimeout(refresh, 900);
+        } else {
+          b.classList.add('wrong');
+          // Learning first: no penalty, just a gentle hint.
+          msg.innerHTML = `这个是<b>${esc(o.name.zh)}</b>的州徽哦。${esc(o.crest.story.zh)} 再试试！`;
+        }
+      };
+      box.appendChild(b);
+    }
+  }
+
+  function openCrestBook() {
+    const m = $('modal');
+    m.hidden = false;
+    const lit = STATES.filter((s) => crests[s.id]?.litAt).length;
+    m.innerHTML = `<div class="sheet">
+      <button class="card-close" aria-label="关闭">✕</button>
+      <h2>🛡️ 州徽册 · Wappenbuch</h2>
+      <div class="sub">已点亮 ${lit} / 16。经过一个州，州徽就会出现；答对小问题，它就会亮起来。点一个州徽，地图会飞到那个州。</div>
+      <div class="crest-grid">${STATES.map((s) => {
+        const r = crests[s.id] ?? {};
+        const state = r.litAt ? 'lit' : r.passedAt ? 'passed' : 'off';
+        return `<button class="crest-cell" data-id="${s.id}">${crestSvg(s, state, 74)}<b>${esc(s.name.zh)}</b><small>${esc(s.name.de)}</small>
+          <span class="st ${state === 'lit' ? 'lit' : ''}">${state === 'lit' ? '已点亮' : state === 'passed' ? '经过了' : '未经过'}</span></button>`;
+      }).join('')}</div></div>`;
+    m.querySelector<HTMLButtonElement>('.card-close')!.onclick = () => { m.hidden = true; };
+    m.onclick = (e) => { if (e.target === m) m.hidden = true; };
+    m.querySelectorAll<HTMLButtonElement>('.crest-cell').forEach((b) => {
+      b.onclick = () => {
+        m.hidden = true;
+        const f = map.features.get('state:' + b.dataset.id)!;
+        const [x, y] = map.anchorOf(f);
+        map.flyTo(x, y, 2.2);
+        map.select(f.id);
+        openCard(f);
+      };
+    });
+  }
+
+  function renderCrestCount() {
+    $('crest-count').textContent = `${STATES.filter((s) => crests[s.id]?.litAt).length}/16`;
+  }
+}
+
+function closeCard() { $('card').hidden = true; stopSpeaking(); }
+
+function showSubtitle(t: { zh: string; de: string }) {
+  $('subtitle').hidden = false;
+  $('sub-main').textContent = t[lang];
+  $('sub-alt').textContent = t[lang === 'zh' ? 'de' : 'zh'];
+}
+
+function showFinale(t: { zh: string; de: string }) {
+  const m = $('modal');
+  m.hidden = false;
+  m.innerHTML = `<div class="sheet finale"><div class="big">📖✨</div>
+    <p><b>${esc(t.zh)}</b></p><p style="opacity:.7">${esc(t.de)}</p>
+    <p style="font-size:15px;opacity:.7">下一步：回答“守书人的问题”（题库会在下一个版本接进来）。</p>
+    <button class="btn go" id="finale-ok">好的！</button></div>`;
+  speak(t[lang], lang, 4);
+  $('finale-ok').onclick = () => { m.hidden = true; };
+}
+
+function renderPages(got: number[]) {
+  const names = ['发明', '力量', '童话', '好奇', '诗乐'];
+  $('pages').innerHTML = names.map((n, i) => `<div class="page ${got.includes(i + 1) ? 'got' : ''}" title="${n}之页">${got.includes(i + 1) ? '📜' : i + 1}</div>`).join('');
+}
+
+let toastTimer = 0;
+function toast(text: string) {
+  const t = $('toast');
+  t.textContent = text;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => { t.hidden = true; }, 2600);
+}
+
+/** Placeholder crest: a shield in the state's colours with its main charge. Real crest art comes later. */
+function crestSvg(s: StateInfo, state: 'lit' | 'passed' | 'off', size: number) {
+  const [a, b] = s.crest.colors;
+  const h = Math.round(size * 1.18);
+  return `<div class="crest ${state === 'lit' ? '' : state}" style="width:${size}px;height:${h}px;font-size:${Math.round(size * 0.3)}px">
+    <svg viewBox="0 0 100 118" width="${size}" height="${h}"><path d="M6 6h88v52c0 30-22 48-44 56C28 106 6 88 6 58z" fill="${a}" stroke="${b}" stroke-width="6"/></svg>
+    <span>${s.crest.symbol}</span></div>`;
+}
+
+boot();

@@ -162,3 +162,6 @@ vite.config.ts.timestamp-*
 # Capacitor / iOS
 ios/App/Pods/
 ios/App/App/public/
+
+# Raw map data (downloaded by scripts/build-map.mjs)
+data/raw/
