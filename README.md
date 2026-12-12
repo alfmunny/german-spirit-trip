@@ -19,3 +19,26 @@ A family road-trip companion app for kids. We're looping through Germany in a Mu
 - 🤖 AI Q&A that turns the kids' questions into notes and, in the end, a "travel book"
 
 iPad-first progressive web app, later packaged for iOS with Capacitor.
+
+---
+
+## 开发 · Development
+
+```bash
+npm install
+npm run dev      # http://localhost:5173/german-spirit-trip/
+npm run build    # production build in dist/ (PWA, works offline)
+npm run map      # rebuild src/data/map.json from Natural Earth (downloads into data/raw/)
+```
+
+| 目录 | 内容 |
+| --- | --- |
+| `src/map/` | PixiJS 地图引擎：投影、图层、缩放、点击、高亮、路线 |
+| `src/story/` | 小扫沿路线飞行 + 逐句旁白（iPad 自带中/德语音） |
+| `src/content/` | 只读内容：州（含州徽）、城市、景点、山脉、河流、各章路段与旁白 |
+| `src/store.ts` | iPad 本地存储（IndexedDB）：打卡、照片、自己的问题、州徽 |
+| `scripts/build-map.mjs` | 从 Natural Earth 生成地图数据 |
+
+部署：合并到 `main` 后，GitHub Actions 自动发布到 GitHub Pages（仓库 Settings → Pages → Source 选 “GitHub Actions”）。
+
+地图数据：[Natural Earth](https://www.naturalearthdata.com/)（公共领域）。

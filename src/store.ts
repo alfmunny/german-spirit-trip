@@ -1,0 +1,76 @@
+// Local, on-device storage for everything the kids create (IndexedDB).
+// Photos never leave the iPad.
+export interface PhotoRec { id?: number; featureId: string; blob: Blob; time: number }
+export interface MyQuestion { featureId: string; text: string; time: number }
+export interface CrestRec { passedAt?: number; litAt?: number }
+
+const DB_NAME = 'german-spirit-trip';
+let dbp: Promise<IDBDatabase> | null = null;
+
+function db(): Promise<IDBDatabase> {
+  if (!dbp) {
+    dbp = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const d = req.result;
+        const photos = d.createObjectStore('photos', { keyPath: 'id', autoIncrement: true });
+        photos.createIndex('featureId', 'featureId');
+        d.createObjectStore('kv');
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    // Ask the browser not to evict our data (works best once added to the home screen).
+    navigator.storage?.persist?.().catch(() => {});
+  }
+  return dbp;
+}
+
+function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  return db().then((d) => new Promise<T>((resolve, reject) => {
+    const req = fn(d.transaction(store, mode).objectStore(store));
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  }));
+}
+
+export const kvGet = <T>(key: string) => tx<T | undefined>('kv', 'readonly', (s) => s.get(key));
+export const kvSet = (key: string, v: unknown) => tx('kv', 'readwrite', (s) => s.put(v, key));
+
+export async function addPhoto(featureId: string, file: Blob): Promise<void> {
+  const blob = await shrink(file, 1600);
+  await tx('photos', 'readwrite', (s) => s.add({ featureId, blob, time: Date.now() } as PhotoRec));
+}
+export const photosFor = (featureId: string) =>
+  tx<PhotoRec[]>('photos', 'readonly', (s) => s.index('featureId').getAll(featureId));
+export const allPhotoFeatureIds = async () => {
+  const all = await tx<PhotoRec[]>('photos', 'readonly', (s) => s.getAll());
+  return new Set(all.map((p) => p.featureId));
+};
+export const deletePhoto = (id: number) => tx('photos', 'readwrite', (s) => s.delete(id));
+
+async function shrink(file: Blob, maxSide: number): Promise<Blob> {
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+    if (k === 1) return file;
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise<Blob>((res) => c.toBlob((b) => res(b ?? file), 'image/jpeg', 0.85));
+  } catch {
+    return file;
+  }
+}
+
+// Small JSON-backed collections in the kv store.
+export async function getVisits(): Promise<Record<string, number>> { return (await kvGet('visits')) ?? {}; }
+export async function setVisit(id: string, on: boolean) {
+  const v = await getVisits(); if (on) v[id] = Date.now(); else delete v[id]; await kvSet('visits', v);
+}
+export async function getQuestions(): Promise<MyQuestion[]> { return (await kvGet('myQuestions')) ?? []; }
+export async function addQuestion(q: MyQuestion) { const all = await getQuestions(); all.push(q); await kvSet('myQuestions', all); }
+export async function getCrests(): Promise<Record<string, CrestRec>> { return (await kvGet('crests')) ?? {}; }
+export async function updateCrest(stateId: string, patch: CrestRec) {
+  const all = await getCrests(); all[stateId] = { ...all[stateId], ...patch }; await kvSet('crests', all); return all;
+}
