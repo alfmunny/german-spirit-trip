@@ -9,6 +9,8 @@
 // 3 clues per page, any 2 bring the page back (`PAGE_NEEDS`).
 //
 // Rules:
+// - NOTHING IS MANDATORY (family rule): a parent can pass any clue, star, day or page
+//   with a long press, visited or not; no chapter locks the next. Recorded as method 'parent'.
 // - The child can't read: `clue` is spoken, `picture` is the emoji/art shown.
 // - A museum clue always has an outdoor `backup`, in case it is closed.
 // - Opening days are for the dates we are there; `checkOpen` = confirm before going.

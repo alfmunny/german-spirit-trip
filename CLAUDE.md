@@ -31,6 +31,8 @@ npm --prefix server test          # vitest
 
 ## Rules
 
+- **Nothing is mandatory.** A parent can pass any point, clue, daily star, day or book page with a long press + 4-digit parent code (local, works offline, 5-min unlock; undoable) or from the iPhone tracker page, visited or not; no chapter ever locks the next. Passing still plays the broom's short story/celebration; data records `method: 'parent'` so the diary says "not visited" truthfully.
+
 - **The repo is public.** Never commit children's data, photos, `.env`, API keys or the `data/` directory. Keys live only in server env (`fly secrets set`). The browser never sees an API key; it calls our own `/api/*`.
 - Offline first: every user write goes to IndexedDB first, then the outbox. The app must stay usable with no network and no server.
 - Learning, not scoring: wrong answers get a gentle explanation and the child is helped to the right answer. Never show points or "wrong" counts.

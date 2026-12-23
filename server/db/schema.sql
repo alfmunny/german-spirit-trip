@@ -124,6 +124,7 @@ CREATE TABLE IF NOT EXISTS pages (
   child_id    TEXT REFERENCES children(id),
   device_id   TEXT,
   chapter     INTEGER NOT NULL,
+  method      TEXT NOT NULL DEFAULT 'clues' CHECK (method IN ('clues','parent')),
   found_at    INTEGER NOT NULL,
   created_at  INTEGER NOT NULL,
   updated_at  INTEGER NOT NULL,
@@ -140,7 +141,8 @@ CREATE TABLE IF NOT EXISTS clue_finds (
   clue_id     TEXT NOT NULL,        -- content id, e.g. 'clue:ch1:tower'
   chapter     INTEGER NOT NULL,
   photo_id    TEXT REFERENCES photos(id),
-  method      TEXT NOT NULL CHECK (method IN ('ai','parent','pending')),  -- pending = taken offline, AI check later
+  method      TEXT NOT NULL CHECK (method IN ('ai','parent','spotted','pending')),  -- parent = passed by a parent (maybe not visited); spotted = seen from the car; pending = offline, AI check later
+  visited     INTEGER NOT NULL DEFAULT 1,   -- 0 when a parent passed it without going there (diary says so)
   verdict     TEXT CHECK (verdict IN ('yes','no','unsure')),
   found_at    INTEGER NOT NULL,
   created_at  INTEGER NOT NULL,

@@ -53,7 +53,7 @@
 
 ## M2.6 · 拍照寻宝（主线核心）
 
-> 按 ARCHITECTURE.md 第 1.7 节和 `src/content/quests.ts` 做拍照寻宝。前端：`src/ui/quest.ts` 线索卡（大图标 + 小扫念线索，点任何字都能问小扫）、拍照按钮（`<input type=file accept=image/* capture=environment>`）、博物馆提醒“不开闪光灯”、找到后的点亮和书页飞回动画、家长放行（长按 3 秒 + 4 位家长密码）。照片先进 IndexedDB 和 outbox，再调 `/api/quest/check`。服务器：`server/routes/quest.ts`，用 sharp 把照片缩到长边 1024 再发给 Claude（`claude-opus-5-6`，effort `low`，structured output `{verdict: 'yes'|'no'|'unsure', hint_zh, hint_de}`，开 server-side fallbacks，处理 `refusal` 当作 unsure），提示词只问“照片里是不是 lookFor 描述的地方或物品”，不描述人。写 `clue_finds` 表。`src/game/progress.ts` 里按 `PAGE_NEEDS` 判断书页是否找回。加 vitest：没信号时排队、家长放行、unsure 时给提示不扣任何东西。
+> 按 ARCHITECTURE.md 第 1.7 节和 `src/content/quests.ts` 做拍照寻宝。前端：`src/ui/quest.ts` 线索卡（大图标 + 小扫念线索，点任何字都能问小扫）、拍照按钮（`<input type=file accept=image/* capture=environment>`）、博物馆提醒“不开闪光灯”、找到后的点亮和书页飞回动画、家长放行（长按 2 秒 + 4 位家长密码，5 分钟内免重输，离线可用，可撤销；iPhone 定位器页的“家长”标签也能放行；适用于线索、每日星星、整天、整页，放行后照样有庆祝和小故事）。照片先进 IndexedDB 和 outbox，再调 `/api/quest/check`。服务器：`server/routes/quest.ts`，用 sharp 把照片缩到长边 1024 再发给 Claude（`claude-opus-5-6`，effort `low`，structured output `{verdict: 'yes'|'no'|'unsure', hint_zh, hint_de}`，开 server-side fallbacks，处理 `refusal` 当作 unsure），提示词只问“照片里是不是 lookFor 描述的地方或物品”，不描述人。写 `clue_finds` 表。`src/game/progress.ts` 里按 `PAGE_NEEDS` 判断书页是否找回。加 vitest：没信号时排队、家长放行、unsure 时给提示不扣任何东西。
 
 **需要你做**：出发前把每条 `checkOpen` 的开放时间在官网上核对一遍；想换线索就直接改 `quests.ts`。
 
@@ -90,6 +90,8 @@
 > `POST /api/diary/:date/generate`：汇总当天的打卡、问答、答题、州徽、最多 6 张缩略图，用结构化输出生成 `{title_zh, title_de, body_zh, body_de}`，存 `diary_entries`。前端日记页按天翻看，带当天路线小地图和照片，可朗读；设置页“导出旅行本”调用 `GET /api/export` 下载 zip。
 
 ## 每一步都要遵守
+
+- 什么都不强制：任何点、线索、星星、天、书页都能被家长一键放行，任何章节都不锁下一章（ARCHITECTURE.md 第 2 节）。
 
 - 孩子的数据、照片、密钥、`.env` 绝不提交（仓库是公开的）。
 - 每个里程碑结束：`npm run build` 和 `npm --prefix server test` 通过，再提交。
