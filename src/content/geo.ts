@@ -110,7 +110,7 @@ export const POIS: Poi[] = [
   p('veste-coburg', '🏰', '科堡城堡', 'Veste Coburg', 10.99, 50.27, true, '德国最大的城堡之一。', 'Eine der größten Burgen Deutschlands.'),
   // Treasure-hunt clue spots (2026-12-23), see src/content/quests.ts.
   p('fernsehturm-stuttgart', '📡', '斯图加特电视塔', 'Fernsehturm Stuttgart', 9.1903, 48.7557, true, '世界上第一座水泥电视塔，1956 年建成，像一根插在山上的大针。', 'Der erste Fernsehturm aus Beton der Welt, gebaut 1956.'),
-  p('schillerdenkmal', '🗽', '席勒像', 'Schillerdenkmal Stuttgart', 9.1787, 48.7778, true, '斯图加特老城席勒广场上的大铜像，1839 年立起来，是德国第一座给诗人立的大雕像。', 'Auf dem Schillerplatz, 1839 aufgestellt: das erste große Dichterdenkmal in Deutschland.'),
+  p('schillerdenkmal', '🖋️', '席勒像', 'Schillerdenkmal Stuttgart', 9.1787, 48.7778, true, '斯图加特老城席勒广场上的大铜像，1839 年立起来，是德国第一座给诗人立的大雕像。', 'Auf dem Schillerplatz, 1839 aufgestellt: das erste große Dichterdenkmal in Deutschland.'),
   p('dortmunder-u', '🅤', '多特蒙德 U 塔', 'Dortmunder U', 7.4573, 51.5157, true, '以前是啤酒厂，楼顶有一个会发光的大字母 U。', 'Früher eine Brauerei. Oben leuchtet ein großes U.'),
   p('neues-rathaus-hannover', '🏛️', '汉诺威新市政厅', 'Neues Rathaus Hannover', 9.7350, 52.3667, true, '大厅里有四个汉诺威城市模型，能看到城市被炸毁又重新盖起来。还有一部弯着走的电梯。', 'In der Halle stehen vier Stadtmodelle von Hannover. Der Aufzug fährt schräg.'),
   p('eulenspiegel-brunnen', '🦉', '蒂尔·欧伦施皮格尔喷泉', 'Eulenspiegelbrunnen', 10.5194, 52.2647, true, '爱恶作剧的蒂尔，手里拿着猫头鹰和镜子，旁边还有两只小猴子。', 'Till Eulenspiegel mit Eule und Spiegel, daneben zwei Affen.'),

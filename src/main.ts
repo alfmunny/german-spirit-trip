@@ -7,6 +7,7 @@ import { LEGS } from './content/legs';
 import { STATES } from './content/geo';
 import type { StateInfo } from './content/types';
 import * as store from './store';
+import { openCharacters, openPlan, pagesFromClues } from './ui/extras';
 
 type Lang = 'zh' | 'de';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -37,7 +38,8 @@ async function boot() {
   crests = await store.getCrests();
   map.refreshPoints();
   renderCrestCount();
-  renderPages(await store.kvGet<number[]>('pages') ?? []);
+  const allPages = async () => [...new Set([...((await store.kvGet<number[]>('pages')) ?? []), ...(await pagesFromClues())])];
+  renderPages(await allPages());
 
   // ---- story player ----
   const leg = LEGS[0];
@@ -72,6 +74,15 @@ async function boot() {
   };
   $('btn-home').onclick = () => { map.fit(); map.select(null); closeCard(); };
   $('btn-crests').onclick = () => openCrestBook();
+  $('btn-people').onclick = () => openCharacters();
+  $('btn-plan').onclick = () => openPlan(async () => renderPages(await allPages()), (id) => {
+    const f = map.features.get(id);
+    if (!f) return;
+    const [x, y] = map.anchorOf(f);
+    map.flyTo(x, y, 2.6);
+    map.select(f.id);
+    openCard(f);
+  });
 
   // ---- feature card ----
   map.onSelect = (f) => {

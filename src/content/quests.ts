@@ -60,7 +60,7 @@ export const CLUES: Clue[] = [
     clue: T('找一根插在山上的大针，它能把电视画面送到每家每户。', 'Finde die große Nadel auf dem Berg, die Fernsehbilder in alle Häuser schickt.'),
     lookFor: T('斯图加特电视塔（细高的水泥塔，顶上有圆盘）', 'der Stuttgarter Fernsehturm'),
     found: T('这是世界上第一座这样的电视塔！后来全世界都学它。这时候席勒出场了（游戏里）：“我小时候就在斯图加特上学。下一条线索和一个大发明有关，明天去美因茨找找吧！”', 'Der erste Fernsehturm dieser Art! Jetzt erscheint Schiller (im Spiel): „Ich ging hier zur Schule. Morgen in Mainz wartet eine große Erfindung.“') },
-  { id: 'clue:ch1:schiller', chapter: 1, place: 'poi:schillerdenkmal', kind: 'outdoor', picture: '🗽', date: '2026-12-25', bonus: true,  // optional: pedestrian zone, only if we have time
+  { id: 'clue:ch1:schiller', chapter: 1, place: 'poi:schillerdenkmal', kind: 'outdoor', picture: '🖋️', date: '2026-12-25', bonus: true,  // optional: pedestrian zone, only if we have time
     clue: T('在老城的广场上，找一位站得高高的诗人，他低着头在想事情。', 'Finde auf dem Platz in der Altstadt den Dichter, der hoch oben steht und nachdenkt.'),
     lookFor: T('斯图加特席勒广场上的席勒铜像', 'das Schillerdenkmal auf dem Schillerplatz'),
     found: T('这是席勒！他在斯图加特上过学，晚上偷偷写故事。他说：下一页书和一个“发明”有关，去美因茨找找吧！（这是游戏里的话）', 'Das ist Schiller! Er ging hier zur Schule. Im Spiel sagt er: Die nächste Spur führt nach Mainz.') },

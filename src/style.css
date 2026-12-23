@@ -109,3 +109,63 @@ h4 { margin: 18px 0 8px; font-size: 15px; letter-spacing: 1px; }
 
 @keyframes slide { from { transform: translateX(30px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes pop { 0% { transform: scale(0.4); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+
+/* ---- characters ---- */
+.people-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+.person-cell { background: white; border-radius: 16px; padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; box-shadow: inset 0 0 0 2px #eadfc6; min-height: 48px; }
+.person-cell small { opacity: .6; font-size: 12px; }
+.person-fig { width: 100px; height: 130px; display: grid; place-items: center; }
+.person-fig .figure { width: 100%; height: 100%; }
+.person-icon { font-size: 56px; }
+.person-icon.big { font-size: 120px; }
+.person-sheet h2 small { font-size: 14px; opacity: .6; font-weight: 400; }
+.person-sheet .back { position: absolute; left: 16px; top: 16px; }
+.person-sheet .role { font-weight: 700; }
+.person-sheet .life, .work p { font-size: 17px; line-height: 1.6; }
+.row.center { justify-content: center; }
+.flip { perspective: 900px; width: 220px; height: 280px; margin: 34px auto 0; }
+.flip-inner { position: relative; width: 100%; height: 100%; transition: transform .7s; transform-style: preserve-3d; }
+.flip.flipped .flip-inner { transform: rotateY(180deg); }
+.flip-front, .flip-back { position: absolute; inset: 0; backface-visibility: hidden; display: grid; place-items: center; border-radius: 20px; background: #fff6e2; box-shadow: inset 0 0 0 3px #eadfc6; }
+.flip-back { transform: rotateY(180deg); padding: 12px; text-align: center; align-content: center; gap: 6px; }
+.flip-back p { margin: 0; font-size: 13px; line-height: 1.4; }
+.flip-back .de { opacity: .6; font-size: 12px; }
+.real-frame { width: 130px; height: 160px; border: 8px solid #b88a3b; border-radius: 6px; background: #e9dcc0; display: grid; place-items: center; font-size: 40px; overflow: hidden; margin: 0 auto; }
+.real-frame img { width: 100%; height: 100%; object-fit: cover; }
+.real-frame img + span { display: none; }
+.figure { width: 200px; height: 260px; overflow: visible; }
+.figure .lids { transform-box: fill-box; transform-origin: center top; transform: scaleY(0); animation: blink 4.2s infinite; }
+.figure .arm { animation: wave 3.6s ease-in-out infinite; }
+.figure .mouth-open { display: none; }
+.figure.speaking .mouth-closed { display: none; }
+.figure.speaking .mouth-open { display: inline; transform-box: fill-box; transform-origin: center; animation: talk .28s infinite alternate; }
+@keyframes blink { 0%, 92%, 100% { transform: scaleY(0); } 95% { transform: scaleY(1); } }
+@keyframes wave { 0%, 60%, 100% { transform: rotate(0); } 70% { transform: rotate(-14deg); } 80% { transform: rotate(8deg); } 90% { transform: rotate(-10deg); } }
+@keyframes talk { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
+
+/* ---- plan + treasure hunt ---- */
+.plan-sheet { width: min(820px, calc(100vw - 24px)); }
+.day { background: white; border-radius: 18px; padding: 10px 12px; margin: 10px 0; box-shadow: inset 0 0 0 2px #eadfc6; }
+.day.today { box-shadow: inset 0 0 0 3px var(--gold); }
+.day-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; min-height: 48px; padding: 6px 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.day-head small { opacity: .6; }
+.day-head .star { font-size: 26px; }
+.day-head .star.lit { animation: pop .6s; }
+.passed { font-style: normal; font-size: 12px; background: #efe6d2; padding: 2px 8px; border-radius: 10px; }
+.clue { display: flex; gap: 12px; padding: 10px 0; border-top: 1px dashed #eadfc6; }
+.clue-pic { font-size: 40px; width: 64px; height: 64px; flex: none; display: grid; place-items: center; background: #fff6e2; border-radius: 16px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.clue.done .clue-pic { background: linear-gradient(135deg, #fff3c4, #f4d36b); }
+.clue-meta { font-size: 13px; opacity: .7; }
+.clue-text { font-size: 17px; line-height: 1.5; margin: 2px 0; }
+.clue-note { font-size: 13px; opacity: .65; }
+.pressing { outline: 3px solid var(--gold); transition: outline .2s; }
+.btn { min-height: 48px; }
+label.btn { display: inline-flex; align-items: center; cursor: pointer; }
+.pin-layer { position: fixed; inset: 0; background: rgba(20, 15, 5, .55); display: grid; place-items: center; z-index: 30; }
+.pin { background: var(--paper); border-radius: 22px; padding: 18px; text-align: center; box-shadow: var(--shadow); }
+.pin-dots { font-size: 26px; letter-spacing: 8px; margin: 8px 0 12px; }
+.pin-keys { display: grid; grid-template-columns: repeat(3, 64px); gap: 10px; }
+.pin-keys button { height: 64px; border-radius: 16px; background: #f1e9d6; font-size: 24px; }
+#controls { flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 24px); }
+#controls button { white-space: nowrap; }
+@media (max-width: 900px) { #controls button { padding: 0 12px; font-size: 16px; } }
