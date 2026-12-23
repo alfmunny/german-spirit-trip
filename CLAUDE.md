@@ -1,0 +1,40 @@
+# CLAUDE.md
+
+Family road-trip game for kids (6 and 2) on iPad: an illustrated, clickable Germany map, a magic broom guide (小扫 / Besi) who tells the story along each route leg, quizzes, state crests, photos and an AI-written travel diary. Everything is bilingual Chinese + German.
+
+- Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- Build order and per-milestone prompts: [docs/BUILD-PLAN.md](docs/BUILD-PLAN.md)
+
+## Guiding principle
+
+**"哪里不懂点哪里" — tap anything you don't understand and ask the AI.** The kids can't read yet. Every label, icon, subtitle word, quiz question and choice must be tappable and open the "问问小扫" ask panel (pronounce / what is it / history / meaning / ask by voice). Answers are read aloud and saved as notes automatically. Never build a screen that only works if you can read.
+
+## Commands
+
+```bash
+npm install && npm run dev        # web app, http://localhost:5173/german-spirit-trip/
+npm run build                     # tsc + vite build (PWA)
+npm run map                       # regenerate src/data/map.json from Natural Earth
+npm --prefix server install
+npm --prefix server run dev       # API on http://localhost:8787
+npm --prefix server test          # vitest
+```
+
+## Layout
+
+- `src/map/` PixiJS map engine (projection, layers, hit testing, highlight, route)
+- `src/story/` broom + narration player (one cue = one sentence = one audio clip)
+- `src/content/` read-only content, ids like `state:by`, `river:donau`, `city:weimar`, `poi:ulmer-muenster`, `q:ch1:04`
+- `src/db/`, `src/sync/` local IndexedDB store + outbox sync (replaces `src/store.ts`)
+- `src/ui/` DOM UI (ask panel, cards, quiz, crests, notes, diary, settings) — no UI framework
+- `server/` Fastify + better-sqlite3 + sharp; `server/db/schema.sql` is the source of truth for user data
+
+## Rules
+
+- **The repo is public.** Never commit children's data, photos, `.env`, API keys or the `data/` directory. Keys live only in server env (`fly secrets set`). The browser never sees an API key; it calls our own `/api/*`.
+- Offline first: every user write goes to IndexedDB first, then the outbox. The app must stay usable with no network and no server.
+- Learning, not scoring: wrong answers get a gentle explanation and the child is helped to the right answer. Never show points or "wrong" counts.
+- All user-visible text is `{ zh, de }`. Speech: cached MP3 → `/api/tts` → Web Speech fallback.
+- Claude: `@anthropic-ai/sdk`, model `claude-opus-5-6`, `output_config.effort` `low` for Q&A and `medium` for the diary, server-side fallbacks on, handle `stop_reason: "refusal"`. Prompts are kid-safe: short sentences, warm tone, no scary content, admit when unsure.
+- Times are UTC milliseconds; diary days use Europe/Berlin.
+- Before committing: `npm run build` and `npm --prefix server test` pass. Large touch targets (≥ 48 px) on every control.
