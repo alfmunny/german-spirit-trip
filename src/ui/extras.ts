@@ -55,7 +55,7 @@ function openCharacter(c: Character) {
         </div>
       </div>
     </div>
-    <div class="row center"><button class="btn" data-act="flip">🔄 看真实的样子</button></div>
+    <div class="row center"><button class="btn" data-act="flip" hidden>🔄 看真实的样子</button></div>
     <h2>${esc(c.name.zh)} <small>${esc(c.name.de)} · ${esc(c.years)}</small></h2>
     <p class="role">${esc(c.role.zh)}</p>
     <div class="row"><button class="btn go" data-act="life">🔊 听他的故事</button></div>
@@ -68,7 +68,10 @@ function openCharacter(c: Character) {
   const fig = () => m.querySelector('.flip-front .figure');
   m.querySelector<HTMLButtonElement>('.card-close')!.onclick = () => { m.hidden = true; stopSpeaking(); };
   m.querySelector<HTMLButtonElement>('.back')!.onclick = () => { stopSpeaking(); openCharacters(); };
-  m.querySelector<HTMLButtonElement>('[data-act=flip]')!.onclick = () => m.querySelector('#flip')!.classList.toggle('flipped');
+  const flipBtn = m.querySelector<HTMLButtonElement>('[data-act=flip]')!;
+  flipBtn.onclick = () => m.querySelector('#flip')!.classList.toggle('flipped');
+  // Only offer the real likeness when the bundled image actually loads (never an empty frame).
+  if (real) { const img = new Image(); img.onload = () => { flipBtn.hidden = false; }; img.src = real.file; }
   m.querySelector<HTMLButtonElement>('[data-act=life]')!.onclick = () => say(c.life, fig());
   m.querySelectorAll<HTMLButtonElement>('[data-work]').forEach((b) => {
     b.onclick = () => say(c.works[Number(b.dataset.work)].retelling, fig());
