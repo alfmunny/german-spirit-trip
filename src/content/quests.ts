@@ -12,13 +12,15 @@
 // - The child can't read: `clue` is spoken, `picture` is the emoji/art shown.
 // - A museum clue always has an outdoor `backup`, in case it is closed.
 // - Opening days are for the dates we are there; `checkOpen` = confirm before going.
+// - A 'car' clue counts when the child spots it from the car: the child or a
+//   passenger may take a photo, or a parent taps "看到了". The driver never touches the iPad.
 // - If the AI isn't sure, or there is no signal, a parent can approve the photo.
 // - Museums: no flash, and only where taking photos is allowed (Besi says so).
 import type { Bi } from './types';
 
 const T = (zh: string, de: string): Bi => ({ zh, de });
 
-export type ClueKind = 'outdoor' | 'museum';
+export type ClueKind = 'outdoor' | 'museum' | 'car';  // car = spot it from the moving car, no stop needed
 
 export interface Clue {
   id: string;              // 'clue:ch1:tower'
@@ -59,17 +61,30 @@ export const CLUES: Clue[] = [
     clue: T('在高高的塔顶找一颗会转的星星。', 'Finde den Stern, der sich oben auf einem Turm dreht.'),
     lookFor: T('斯图加特火车站塔顶的奔驰星', 'der Mercedes-Stern auf dem Bahnhofsturm'),
     found: T('这是奔驰汽车的星星。世界上第一辆汽车就是在斯图加特旁边发明的。', 'Der Mercedes-Stern. Das erste Auto der Welt wurde hier in der Nähe erfunden.') },
-  { id: 'clue:ch1:museum', chapter: 1, place: 'poi:mercedes-museum', kind: 'museum', picture: '🚗', date: '2026-12-25', backup: 'clue:ch1:star',
-    clue: T('找一辆只有三个轮子的汽车。', 'Finde ein Auto mit nur drei Rädern.'),
-    lookFor: T('1886 年的奔驰专利汽车（三轮）', 'der Benz Patent-Motorwagen von 1886'),
-    found: T('这就是世界上第一辆汽车！它跑得比自行车还慢。', 'Das erste Auto der Welt! Es fuhr langsamer als ein Fahrrad.'),
-    checkOpen: T('12/25 圣诞节很可能闭馆，出发前查官网。', 'Am 25.12. wahrscheinlich geschlossen, vorher prüfen.') },
+  { id: 'clue:ch1:gutenberg', chapter: 1, place: 'poi:gutenberg-museum', kind: 'museum', picture: '🖨️', date: '2026-12-26', backup: 'clue:ch1:star',
+    clue: T('在美因茨找一台很老很老的机器，它能把字一个一个印到纸上。', 'Finde in Mainz die uralte Maschine, die Buchstaben auf Papier druckt.'),
+    lookFor: T('古腾堡博物馆里的印刷机、金属活字或古腾堡圣经', 'eine Druckerpresse, Bleibuchstaben oder die Gutenberg-Bibel im Museum'),
+    found: T('以前的书要用手一个字一个字抄，古腾堡发明了印刷，书一下子多了起来。小扫的魔法书也是印出来的哦！', 'Früher schrieb man Bücher mit der Hand ab. Gutenberg erfand den Druck. Auch Besis Zauberbuch ist gedruckt!'),
+    checkOpen: T('12/26 开放 9:00–18:00（只在 12/24、25、31 和 1/1 闭馆）；临时地址 Reichklarastraße 1；可以拍照，不开闪光灯；动手印刷工坊圣诞假期关闭。', 'Am 26.12. 9–18 Uhr geöffnet; Reichklarastraße 1; Fotos ohne Blitz erlaubt; Druckladen in den Ferien zu.') },
 
-  // On the way · Deutsches Eck, 12/26 (bonus star)
-  { id: 'clue:eck', chapter: 2, place: 'poi:deutsches-eck', kind: 'outdoor', picture: '🌊', date: '2026-12-26', bonus: true,
-    clue: T('找到两条大河握手的地方。', 'Finde die Stelle, wo sich zwei Flüsse die Hand geben.'),
-    lookFor: T('科布伦茨德意志之角：莱茵河和摩泽尔河交汇处，或骑马的大雕像', 'Deutsches Eck: Rhein und Mosel, oder das große Reiterdenkmal'),
-    found: T('左边是摩泽尔河，右边是莱茵河。它们一起流到大海。', 'Links die Mosel, rechts der Rhein. Zusammen fließen sie zum Meer.') },
+  // On the way · 12/26 Mainz → Rhine valley (B9, left bank) → Dortmund. Spot from the car, bonus stars.
+  // Leaving Mainz ~15:30 means dusk around Kaub/Loreley (sunset ~16:30), so the first two are the safest.
+  { id: 'clue:car:rhine', chapter: 2, place: 'river:rhein', kind: 'car', picture: '🌊', date: '2026-12-26', bonus: true,
+    clue: T('从车窗往外看，找到德国最长的河在拐大弯。', 'Schau aus dem Fenster: Finde die große Kurve von Deutschlands längstem Fluss.'),
+    lookFor: T('莱茵河（河谷、河弯或河上的船）', 'der Rhein (Tal, Kurve oder ein Schiff)'),
+    found: T('这就是莱茵河！它从瑞士的大山流下来，一直流到荷兰的大海。', 'Das ist der Rhein! Er kommt aus den Schweizer Bergen und fließt bis ins Meer.') },
+  { id: 'clue:car:maeuseturm', chapter: 2, place: 'poi:maeuseturm', kind: 'car', picture: '🐭', date: '2026-12-26', bonus: true,
+    clue: T('河中间的小岛上有一座塔，传说里面有好多老鼠。你能找到吗？', 'Auf einer kleinen Insel im Fluss steht ein Turm voller Mäuse. Siehst du ihn?'),
+    lookFor: T('宾根河中小岛上的老鼠塔', 'der Mäuseturm bei Bingen'),
+    found: T('老鼠塔！以前它也是给船看路的灯塔。', 'Der Mäuseturm! Früher zeigte er den Schiffen den Weg.') },
+  { id: 'clue:car:pfalz', chapter: 2, place: 'poi:pfalzgrafenstein', kind: 'car', picture: '🚢', date: '2026-12-26', bonus: true,
+    clue: T('找一座像石头船一样停在河中间的城堡。', 'Finde die Burg, die wie ein Steinschiff mitten im Fluss steht.'),
+    lookFor: T('考布附近莱茵河中的普法尔茨城堡', 'Burg Pfalzgrafenstein bei Kaub'),
+    found: T('船经过这里要交钱，城堡就是收费站！', 'Hier mussten Schiffe bezahlen. Die Burg war eine Mautstation!') },
+  { id: 'clue:car:loreley', chapter: 2, place: 'poi:loreley', kind: 'car', picture: '🧜', date: '2026-12-26', bonus: true,
+    clue: T('找对岸一块很高很高的大岩石，传说上面坐着一位唱歌的姑娘。', 'Finde den hohen Felsen am anderen Ufer, auf dem ein Mädchen singt.'),
+    lookFor: T('圣戈阿尔附近对岸的罗蕾莱岩石', 'der Loreley-Felsen gegenüber von St. Goar'),
+    found: T('河在这里又窄又深，船夫要特别小心，所以有了罗蕾莱的故事。', 'Hier ist der Rhein eng und tief. Darum gibt es die Sage von der Loreley.') },
 
   // Page 2 · Dortmund / Ruhr, 12/27 (Sunday)
   { id: 'clue:ch2:u', chapter: 2, place: 'poi:dortmunder-u', kind: 'outdoor', picture: '🅤', date: '2026-12-27',

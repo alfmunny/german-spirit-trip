@@ -115,10 +115,12 @@ export const POIS: Poi[] = [
   p('neues-rathaus-hannover', '🏛️', '汉诺威新市政厅', 'Neues Rathaus Hannover', 9.7350, 52.3667, true, '大厅里有四个汉诺威城市模型，能看到城市被炸毁又重新盖起来。还有一部弯着走的电梯。', 'In der Halle stehen vier Stadtmodelle von Hannover. Der Aufzug fährt schräg.'),
   p('eulenspiegel-brunnen', '🦉', '蒂尔·欧伦施皮格尔喷泉', 'Eulenspiegelbrunnen', 10.5194, 52.2647, true, '爱恶作剧的蒂尔，手里拿着猫头鹰和镜子，旁边还有两只小猴子。', 'Till Eulenspiegel mit Eule und Spiegel, daneben zwei Affen.'),
   p('goethes-gartenhaus', '🏡', '歌德花园小屋', 'Goethes Gartenhaus', 11.3361, 50.9757, true, '伊尔姆河边草地上的白色小房子，歌德年轻时在这里写诗、种花。', 'Ein kleines weißes Haus im Park an der Ilm. Hier schrieb der junge Goethe.'),
+  p('maeuseturm', '🐭', '宾根老鼠塔', 'Mäuseturm Bingen', 7.9036, 49.9719, true, '莱茵河中间小岛上的塔。传说一个坏主教被老鼠追到塔里。', 'Ein Turm auf einer Insel im Rhein. Der Sage nach jagten Mäuse einen bösen Bischof hierher.'),
+  p('pfalzgrafenstein', '🚢', '河中城堡普法尔茨', 'Burg Pfalzgrafenstein', 7.7650, 50.0861, true, '一座像石头船一样停在莱茵河中间的城堡，以前在这里向过路的船收钱。', 'Eine Burg wie ein Steinschiff mitten im Rhein. Hier mussten Schiffe Zoll zahlen.'),
   // Explore layer (2026-12-23): fun places to tap and discover, not necessarily on the driving plan.
   p('kraemerbruecke', '🌉', '克雷默桥', 'Krämerbrücke', 11.0315, 50.9790, true, '桥上盖满了小房子，人们住在桥上，桥下是河。', 'Auf der Brücke stehen Häuser. Unten fließt der Fluss.'),
   p('erfurter-dom', '⛪', '埃尔福特大教堂', 'Erfurter Dom', 11.0233, 50.9757, true, '山坡上的大教堂，有一口叫“荣耀玛丽亚”的大钟。年轻的路德在这里成为修士。', 'Der Dom auf dem Hügel mit der großen Glocke „Gloriosa“. Hier wurde der junge Luther Priester.'),
-  p('gutenberg-museum', '🖨️', '古腾堡博物馆', 'Gutenberg-Museum', 8.2755, 50.0000, true, '古腾堡发明了用金属活字印书。路德的德语圣经就是这样印出来，传遍德国的。', 'Gutenberg erfand den Buchdruck mit beweglichen Lettern. So wurde Luthers Bibel überall gelesen.'),
+  p('gutenberg-museum', '🖨️', '古腾堡博物馆', 'Gutenberg-Museum', 8.2683, 50.0006, true, '古腾堡发明了用金属活字印书。路德的德语圣经就是这样印出来，传遍德国的。现在临时搬到自然史博物馆里展出（Reichklarastraße 1）。', 'Gutenberg erfand den Buchdruck mit beweglichen Lettern. So wurde Luthers Bibel überall gelesen. Zurzeit im Naturhistorischen Museum (Reichklarastraße 1).'),
   p('niederegger', '🍬', '吕贝克杏仁糖', 'Lübecker Marzipan', 10.6858, 53.8669, true, '用杏仁和糖做的甜点，可以捏成小猪、小苹果。', 'Süßes aus Mandeln und Zucker, geformt wie Schweinchen und Äpfel.'),
   p('miniatur-wunderland', '🚆', '微缩景观世界', 'Miniatur Wunderland', 9.9886, 53.5437, true, '世界上最大的模型火车，小火车穿过小小的城市和山。', 'Die größte Modelleisenbahn der Welt.'),
   p('kaiserpfalz-goslar', '👑', '戈斯拉尔皇宫', 'Kaiserpfalz Goslar', 10.4278, 51.9031, true, '一千年前，皇帝们来这里住。旁边的山里挖出过很多银子。', 'Vor 1000 Jahren wohnten hier Kaiser. Im Berg daneben fand man Silber.'),
