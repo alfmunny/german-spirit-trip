@@ -4,6 +4,7 @@ Family road-trip game for kids (6 and 2) on iPad: an illustrated, clickable Germ
 
 - Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Build order and per-milestone prompts: [docs/BUILD-PLAN.md](docs/BUILD-PLAN.md)
+- **Start here tonight:** [docs/DEPLOY-V1.md](docs/DEPLOY-V1.md) — one Fly.io app serves web + API + SQLite; AI questions first
 
 ## Guiding principle
 

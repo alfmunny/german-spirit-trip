@@ -33,6 +33,21 @@ CREATE TABLE IF NOT EXISTS devices (
   revoked_at    INTEGER
 );
 
+-- AI spending, one row per Claude call; the server refuses /api/ask once today's
+-- (Europe/Berlin) sum passes DAILY_AI_BUDGET_USD. See docs/DEPLOY-V1.md.
+CREATE TABLE IF NOT EXISTS ai_usage (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  day           TEXT NOT NULL,      -- '2026-12-24'
+  route         TEXT NOT NULL,      -- 'ask' | 'diary' | 'photo-check'
+  model         TEXT NOT NULL,
+  input_tokens  INTEGER NOT NULL,
+  output_tokens INTEGER NOT NULL,
+  cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+  usd           REAL NOT NULL,
+  at            INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ai_usage_day ON ai_usage(day);
+
 -- Shared columns are repeated per table (SQLite has no inheritance).
 CREATE TABLE IF NOT EXISTS visits (
   id          TEXT PRIMARY KEY,
@@ -53,6 +68,7 @@ CREATE TABLE IF NOT EXISTS photos (
   id          TEXT PRIMARY KEY,
   child_id    TEXT REFERENCES children(id),
   device_id   TEXT,
+  kind        TEXT NOT NULL DEFAULT 'photo' CHECK (kind IN ('photo','audio','drawing')),  -- audio = the child's own recorded words
   feature_id  TEXT,                 -- may be null: photo not tied to a place
   qa_id       TEXT,                 -- photo attached to a note / question
   taken_at    INTEGER,
