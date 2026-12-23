@@ -12,6 +12,7 @@
 | M0 | 合并 PR 1，开 GitHub Pages，iPad 加到主屏幕 | 15 分钟 | 是 |
 | M1 | 服务器骨架 + SQLite + 登录 + 部署到 Fly.io | 1 小时 | 是 |
 | M2 | “问问小扫”面板 + `/api/ask`（Claude）+ 问答存笔记 | 1.5 小时 | 是 |
+| M2.7 | 人物卡：歌德、席勒、古腾堡、格林兄弟、莱辛等，生平 + 儿童版作品 + 问问他 | 1 小时 | 尽量 |
 | M3 | 自然语音：`/api/tts`、`/api/stt`、按住说话、旁白改用 ElevenLabs | 1.5 小时 | 尽量 |
 | M4 | 本地数据层 + 同步（outbox、push/pull）+ 照片上传 | 2 小时 | 否，路上做 |
 | M2.5 | 旅行计划页（按天点亮星星）+ 收集册 + 成就 | 1.5 小时 | 尽量 |
@@ -54,6 +55,12 @@
 > 按 ARCHITECTURE.md 第 1.7 节和 `src/content/quests.ts` 做拍照寻宝。前端：`src/ui/quest.ts` 线索卡（大图标 + 小扫念线索，点任何字都能问小扫）、拍照按钮（`<input type=file accept=image/* capture=environment>`）、博物馆提醒“不开闪光灯”、找到后的点亮和书页飞回动画、家长放行（长按 3 秒 + 4 位家长密码）。照片先进 IndexedDB 和 outbox，再调 `/api/quest/check`。服务器：`server/routes/quest.ts`，用 sharp 把照片缩到长边 1024 再发给 Claude（`claude-opus-5-6`，effort `low`，structured output `{verdict: 'yes'|'no'|'unsure', hint_zh, hint_de}`，开 server-side fallbacks，处理 `refusal` 当作 unsure），提示词只问“照片里是不是 lookFor 描述的地方或物品”，不描述人。写 `clue_finds` 表。`src/game/progress.ts` 里按 `PAGE_NEEDS` 判断书页是否找回。加 vitest：没信号时排队、家长放行、unsure 时给提示不扣任何东西。
 
 **需要你做**：出发前把每条 `checkOpen` 的开放时间在官网上核对一遍；想换线索就直接改 `quests.ts`。
+
+## M2.7 · 人物卡
+
+> 按 ARCHITECTURE.md 第 1.8 节和 `src/content/characters.ts` 做人物卡 `src/ui/character.ts`：画像（先用 icon）、生平、代表作儿童版（每段都能念）、“问问他”（打开问答面板，context 带 `person:<id>`，服务器提示词要求以游戏口吻回答、不编造原话、不确定就说不知道）。故事和线索里出现人物时自动收进收藏页“人物”栏。歌德的信：每找回一页播放一封信（内容写在 chapters 里）。
+
+**需要你做**：看一眼选角和儿童版故事，不合适的直接改 `characters.ts`。
 
 ## M3 · 自然的声音
 

@@ -48,7 +48,7 @@ export const PAGES: Record<number, Bi> = {
 };
 
 export const CLUES: Clue[] = [
-  // Page 1 · Stuttgart, 12/25 (Christmas Day: most museums closed, so outdoor clues)
+  // Page 1 · Stuttgart 12/25 + Mainz 12/26 (no car museums: family's choice)
   { id: 'clue:ch1:muenster', chapter: 1, place: 'poi:ulmer-muenster', kind: 'outdoor', picture: '⛪', date: '2026-12-25',
     clue: T('路上找一座教堂，它的尖塔是全世界最高的。', 'Finde auf dem Weg die Kirche mit dem höchsten Turm der Welt.'),
     lookFor: T('乌尔姆大教堂的高尖塔', 'der hohe Turm des Ulmer Münsters'),
@@ -57,11 +57,11 @@ export const CLUES: Clue[] = [
     clue: T('找一根插在山上的大针，它能把电视画面送到每家每户。', 'Finde die große Nadel auf dem Berg, die Fernsehbilder in alle Häuser schickt.'),
     lookFor: T('斯图加特电视塔（细高的水泥塔，顶上有圆盘）', 'der Stuttgarter Fernsehturm'),
     found: T('这是世界上第一座这样的电视塔！后来全世界都学它。', 'Das war der erste Fernsehturm dieser Art. Die ganze Welt hat ihn nachgebaut.') },
-  { id: 'clue:ch1:star', chapter: 1, place: 'poi:mercedes-stern-hbf', kind: 'outdoor', picture: '⭐', date: '2026-12-25',
-    clue: T('在高高的塔顶找一颗会转的星星。', 'Finde den Stern, der sich oben auf einem Turm dreht.'),
-    lookFor: T('斯图加特火车站塔顶的奔驰星', 'der Mercedes-Stern auf dem Bahnhofsturm'),
-    found: T('这是奔驰汽车的星星。世界上第一辆汽车就是在斯图加特旁边发明的。', 'Der Mercedes-Stern. Das erste Auto der Welt wurde hier in der Nähe erfunden.') },
-  { id: 'clue:ch1:gutenberg', chapter: 1, place: 'poi:gutenberg-museum', kind: 'museum', picture: '🖨️', date: '2026-12-26', backup: 'clue:ch1:star',
+  { id: 'clue:ch1:schiller', chapter: 1, place: 'poi:schillerdenkmal', kind: 'outdoor', picture: '🗽', date: '2026-12-25',
+    clue: T('在老城的广场上，找一位站得高高的诗人，他低着头在想事情。', 'Finde auf dem Platz in der Altstadt den Dichter, der hoch oben steht und nachdenkt.'),
+    lookFor: T('斯图加特席勒广场上的席勒铜像', 'das Schillerdenkmal auf dem Schillerplatz'),
+    found: T('这是席勒！他在斯图加特上过学，晚上偷偷写故事。他说：下一页书和一个“发明”有关，去美因茨找找吧！（这是游戏里的话）', 'Das ist Schiller! Er ging hier zur Schule. Im Spiel sagt er: Die nächste Spur führt nach Mainz.') },
+  { id: 'clue:ch1:gutenberg', chapter: 1, place: 'poi:gutenberg-museum', kind: 'museum', picture: '🖨️', date: '2026-12-26', backup: 'clue:ch1:schiller',
     clue: T('在美因茨找一台很老很老的机器，它能把字一个一个印到纸上。', 'Finde in Mainz die uralte Maschine, die Buchstaben auf Papier druckt.'),
     lookFor: T('古腾堡博物馆里的印刷机、金属活字或古腾堡圣经', 'eine Druckerpresse, Bleibuchstaben oder die Gutenberg-Bibel im Museum'),
     found: T('以前的书要用手一个字一个字抄，古腾堡发明了印刷，书一下子多了起来。小扫的魔法书也是印出来的哦！', 'Früher schrieb man Bücher mit der Hand ab. Gutenberg erfand den Druck. Auch Besis Zauberbuch ist gedruckt!'),
