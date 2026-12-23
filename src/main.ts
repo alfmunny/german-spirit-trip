@@ -8,6 +8,8 @@ import { STATES } from './content/geo';
 import type { StateInfo } from './content/types';
 import * as store from './store';
 import { openCharacters, openPlan, pagesFromClues } from './ui/extras';
+import { TALES, talesFor } from './content/tales';
+import { openTale } from './ui/talePlayer';
 
 type Lang = 'zh' | 'de';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -37,6 +39,7 @@ async function boot() {
   map.withPhotos = await store.allPhotoFeatureIds();
   crests = await store.getCrests();
   map.refreshPoints();
+  map.setTales(new Set(TALES.flatMap((t) => t.places)));
   renderCrestCount();
   const allPages = async () => [...new Set([...((await store.kvGet<number[]>('pages')) ?? []), ...(await pagesFromClues())])];
   renderPages(await allPages());
@@ -116,6 +119,7 @@ async function boot() {
           <div class="card-name-de">${esc(f.name.de)}</div>
         </div>
       </div>
+      ${talesFor(f.id).map((t) => `<button class="tale-btn" data-tale="${t.id}"><span class="tb-ico">📖</span><span><b>听完整故事</b><br>${esc(t.title.zh)} · ${esc(t.title.de)}</span></button>`).join('')}
       ${f.facts ? `<div class="card-facts"><div>${esc(f.facts.zh)}</div><div class="de">${esc(f.facts.de)}</div></div>` : ''}
       <div class="row">
         <button class="btn" data-act="read">🔊 ${lang === 'zh' ? '朗读' : 'Vorlesen'}</button>
@@ -130,6 +134,9 @@ async function boot() {
       <div class="qadd"><input id="qinput" placeholder="${lang === 'zh' ? '写下一个问题…' : 'Eine Frage aufschreiben…'}" /><button class="btn" data-act="addq">＋</button></div>
     `;
     card.querySelector<HTMLButtonElement>('.card-close')!.onclick = () => { map.select(null); closeCard(); };
+    card.querySelectorAll<HTMLButtonElement>('[data-tale]').forEach((b) => {
+      b.onclick = () => { stopSpeaking(); openTale(TALES.find((t) => t.id === b.dataset.tale)!, lang); };
+    });
     card.querySelector<HTMLButtonElement>('[data-act=read]')!.onclick = () => {
       const t = f.facts ? f.facts[lang] : '';
       speak(`${f.name[lang]}。${t}`, lang, 5);

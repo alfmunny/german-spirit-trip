@@ -7,6 +7,8 @@ import { TRIP } from '../content/trip';
 import { speak, stopSpeaking } from '../story/speech';
 import { FIGURES, REAL_PORTRAITS } from './portraits';
 import * as store from '../store';
+import { taleById } from '../content/tales';
+import { openTale, minutes } from './talePlayer';
 
 type Bi = { zh: string; de: string };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
@@ -62,6 +64,7 @@ function openCharacter(c: Character) {
     <p class="life">${esc(c.life.zh)}</p>
     ${c.works.length ? `<h4>📚 他的作品（儿童版）</h4>` + c.works.map((w, i) => `
       <div class="work"><button class="btn" data-work="${i}">🔊 ${esc(w.title.zh)}${w.year ? ` <small>${w.year}</small>` : ''}</button>
+      ${w.tale && taleById(w.tale) ? `<button class="btn go" data-tale="${w.tale}">📖 听完整故事（约 ${Math.round(minutes(taleById(w.tale)!))} 分钟）</button>` : ''}
       <p>${esc(w.retelling.zh)}</p></div>`).join('') : ''}
     <div class="row"><button class="btn" disabled title="需要服务器">🎤 问问他（等服务器装好）</button></div>
   </div>`;
@@ -73,11 +76,16 @@ function openCharacter(c: Character) {
   // Only offer the real likeness when the bundled image actually loads (never an empty frame).
   if (real) { const img = new Image(); img.onload = () => { flipBtn.hidden = false; }; img.src = real.file; }
   m.querySelector<HTMLButtonElement>('[data-act=life]')!.onclick = () => say(c.life, fig());
+  m.querySelectorAll<HTMLButtonElement>('[data-tale]').forEach((b) => {
+    b.onclick = () => { greetCancelled = true; stopSpeaking(); openTale(taleById(b.dataset.tale!)!); };
+  });
   m.querySelectorAll<HTMLButtonElement>('[data-work]').forEach((b) => {
     b.onclick = () => say(c.works[Number(b.dataset.work)].retelling, fig());
   });
-  // greet
-  setTimeout(() => say({ zh: `你好！我是${c.name.zh}。`, de: '' }, fig()), 300);
+  // greet (skipped if the child already tapped something, so two voices never overlap)
+  let greetCancelled = false;
+  m.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { greetCancelled = true; }, { once: true }));
+  setTimeout(() => { if (!greetCancelled) say({ zh: `你好！我是${c.name.zh}。`, de: '' }, fig()); }, 300);
 }
 
 // ---------- parent pass: long press + 4-digit code, 5-minute unlock ----------

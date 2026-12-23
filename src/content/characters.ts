@@ -22,6 +22,7 @@ export interface Work {
   title: Bi;
   year?: number;
   retelling: Bi;          // 3–6 short sentences, read aloud
+  tale?: string;          // id in tales.ts: the full 5–10 minute version
 }
 
 export interface Character {
@@ -51,7 +52,7 @@ export const CHARACTERS: Character[] = [
     life: T('歌德小时候住在法兰克福，最爱看木偶戏。他长大后来到魏玛，一住就是五十多年。他写诗、写故事，还研究石头、植物和颜色。他是德国最有名的作家，德国的语言学校就叫“歌德学院”。',
             'Goethe wuchs in Frankfurt auf und liebte das Puppentheater. Später lebte er über 50 Jahre in Weimar. Er schrieb Gedichte und Geschichten und erforschte Steine, Pflanzen und Farben.'),
     works: [
-      { title: T('魔法师的学徒', 'Der Zauberlehrling'), year: 1797,
+      { title: T('魔法师的学徒', 'Der Zauberlehrling'), year: 1797, tale: 'tale:zauberlehrling',
         retelling: T('老魔法师出门了，小学徒想偷个懒。他念了一句咒语，让扫帚去挑水。扫帚挑啊挑，水越来越多，可学徒忘了让它停下的咒语！他把扫帚劈成两半，结果变成了两把扫帚一起挑水。最后老魔法师回来，一句话就让扫帚停了。学徒明白了：还没学会的魔法，不要乱用。这把扫帚，就是我们的小扫！',
                         'Der alte Meister ist fort. Der Lehrling lässt den Besen Wasser holen, vergisst aber das Wort zum Aufhören. Es wird immer mehr Wasser! Erst der Meister macht dem Spuk ein Ende. Der Besen ist unser Besi!') },
       { title: T('野玫瑰', 'Heidenröslein'), year: 1771,
@@ -74,7 +75,7 @@ export const CHARACTERS: Character[] = [
     life: T('席勒在斯图加特旁边长大，上的是一所管得很严的军校，他偷偷在晚上写剧本。后来他逃走了，去当作家。在魏玛他和歌德成了好朋友，两个人一起写作、互相帮忙。他写字的时候喜欢闻抽屉里烂苹果的味道！',
             'Schiller wuchs bei Stuttgart auf, ging auf eine strenge Militärschule und schrieb heimlich Theaterstücke. In Weimar wurde er Goethes Freund. Beim Schreiben roch er an faulen Äpfeln!'),
     works: [
-      { title: T('威廉·退尔', 'Wilhelm Tell'), year: 1804,
+      { title: T('威廉·退尔', 'Wilhelm Tell'), year: 1804, tale: 'tale:tell',
         retelling: T('在瑞士的大山里，有个坏官员把帽子挂在杆子上，要所有人对帽子鞠躬。猎人退尔不肯。坏官员说：“那你用箭射中你儿子头上的苹果！”退尔非常准，一箭射中了苹果，儿子一点都没受伤。后来大家团结起来，赶走了坏官员。',
                         'Ein böser Vogt verlangt, dass alle seinen Hut grüßen. Tell tut es nicht und muss einen Apfel vom Kopf seines Sohnes schießen. Er trifft! Später werden die Menschen frei.') },
       { title: T('欢乐颂', 'An die Freude'), year: 1785,
@@ -103,7 +104,7 @@ export const CHARACTERS: Character[] = [
     life: T('雅各布和威廉是一对兄弟，他们走遍村子，听老奶奶、讲故事的人讲故事，再把故事写下来。后来他们在哥廷根当教授，那时候哥廷根属于汉诺威王国。他们还开始编一本很大很大的德语词典。',
             'Jacob und Wilhelm hörten den Leuten Märchen ab und schrieben sie auf. Sie waren Professoren in Göttingen, damals im Königreich Hannover, und begannen ein riesiges Wörterbuch.'),
     works: [
-      { title: T('不来梅的音乐家', 'Die Bremer Stadtmusikanten'),
+      { title: T('不来梅的音乐家', 'Die Bremer Stadtmusikanten'), tale: 'tale:stadtmusikanten',
         retelling: T('一头驴、一只狗、一只猫和一只公鸡都老了，主人不要它们了。它们决定一起去不来梅当音乐家。晚上它们在森林里看见一座房子，里面有强盗。四个朋友叠在一起，一起大叫，强盗吓跑了！它们就在小房子里快乐地住了下来。',
                         'Esel, Hund, Katze und Hahn wollen Musikanten werden. Übereinander gestellt rufen sie laut, die Räuber laufen weg, und die vier bleiben im Haus.') },
       { title: T('星星银币', 'Die Sterntaler'),

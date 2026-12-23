@@ -52,6 +52,22 @@ export class MapView {
   readonly lit = new Set<string>();
   visited = new Set<string>();
   withPhotos = new Set<string>();
+  /** Features that have a full story (📖): get a book badge and show up earlier when zooming. */
+  tales = new Set<string>();
+
+  setTales(ids: Set<string>) {
+    this.tales = ids;
+    for (const id of ids) {
+      const node = this.pointNodes.get(id);
+      if (!node || node.getChildByLabel('tale')) continue;
+      const b = node.addChild(new Text({ text: '📖', style: { fontSize: 28, fontFamily: FONT }, resolution: 2 }));
+      b.label = 'tale';
+      b.anchor.set(1, 1);
+      b.scale.set(0.5);
+      b.position.set(-6, -6);
+    }
+    this.refreshPoints();
+  }
   lang: 'zh' | 'de' = 'zh';
   onSelect: (f: MapFeature | null) => void = () => {};
 
@@ -311,12 +327,12 @@ export class MapView {
       const f = this.features.get(id)!;
       node.scale.set(k);
       if (f.kind === 'poi' || f.kind === 'peak') {
-        const show = this.lit.has(id) || this.visited.has(id) || this.selected === id || z >= (f.kind === 'peak' ? 1.8 : 1.5);
+        const show = this.lit.has(id) || this.visited.has(id) || this.selected === id || z >= (f.kind === 'peak' ? 1.8 : this.tales.has(id) ? 1.0 : 1.5);
         node.visible = show;
         this.stylePoint(id, node);
       } else if (f.kind === 'city') {
         const rank = (f.data as { rank: number }).rank;
-        node.visible = rank <= 2 || z >= 2.0 || this.lit.has(id);
+        node.visible = rank <= 2 || z >= (this.tales.has(id) ? 1.2 : 2.0) || this.lit.has(id);
       }
     }
     if (force || Math.abs(s / this.lastStrokeScale - 1) > 0.12) {
