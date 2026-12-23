@@ -31,6 +31,6 @@ export const TRIP: TripDay[] = [
   // From 1/1: dates confirmed (2026-12-23); 1/1 Lübeck confirmed. Weimar: 2 nights for now; a 3rd night (Erfurt day trip, home 1/5) is under discussion.
   { date: '2027-01-01', title: T('新年！去汉萨城吕贝克', 'Neujahr: in die Hansestadt Lübeck'), from: 'braunschweig', to: 'luebeck', stay: T('吕贝克（1 晚）', 'Lübeck (1 Nacht)'), legIds: [], optionalStops: ['poi:holstentor'], dayTask: ['arrive', 'story', 'ask'] },
   { date: '2027-01-02', title: T('长途去魏玛', 'Lange Fahrt nach Weimar'), from: 'luebeck', to: 'weimar', stay: T('魏玛（2 晚）', 'Weimar (2 Nächte)'), legIds: [], optionalStops: ['poi:brocken'], dayTask: ['arrive', 'story', 'ask'] },
-  { date: '2027-01-03', title: T('把书还给歌德', 'Das Buch zurück zu Goethe'), from: 'weimar', to: 'weimar', stay: T('魏玛', 'Weimar'), legIds: [], optionalStops: ['poi:goethe-schiller', 'city:erfurt'], chapter: 5, dayTask: ['quiz', 'ask', 'photo'] },
+  { date: '2027-01-03', title: T('把书还给歌德', 'Das Buch zurück zu Goethe'), from: 'weimar', to: 'weimar', stay: T('魏玛', 'Weimar'), legIds: [], optionalStops: ['poi:goethe-schiller', 'poi:schillers-wohnhaus', 'city:erfurt'], chapter: 5, dayTask: ['quiz', 'ask', 'photo'] },
   { date: '2027-01-04', title: T('回家，写成一本书', 'Heimfahrt: unser Reisebuch'), from: 'weimar', to: 'muenchen', stay: T('家', 'Zuhause'), legIds: [], optionalStops: ['poi:veste-coburg', 'poi:feengrotten'], chapter: 6, dayTask: ['arrive', 'ask'] },
 ];

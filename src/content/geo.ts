@@ -106,6 +106,7 @@ export const POIS: Poi[] = [
   p('zeiss-planetarium', '🔭', '蔡司天文馆', 'Zeiss-Planetarium', 11.60, 50.93, true, '世界上最老的天文馆之一。', 'Eines der ältesten Planetarien der Welt.'),
   p('feengrotten', '💎', '仙女洞', 'Feengrotten', 11.35, 50.65, true, '五彩的钟乳石洞穴。', 'Bunte Tropfsteinhöhle.'),
   p('holstentor', '🏰', '荷尔斯滕门', 'Holstentor', 10.680, 53.866, false, '吕贝克的老城门，两座圆塔像一对胖胖的兄弟。', 'Das alte Stadttor von Lübeck mit zwei dicken Türmen.'),
+  p('schillers-wohnhaus', '🖋️', '席勒故居', 'Schillers Wohnhaus', 11.326, 50.979, false, '大诗人席勒住过的黄色房子，他在这里写了《威廉·退尔》。', 'Im gelben Haus schrieb Schiller den „Wilhelm Tell“.'),
   p('veste-coburg', '🏰', '科堡城堡', 'Veste Coburg', 10.99, 50.27, true, '德国最大的城堡之一。', 'Eine der größten Burgen Deutschlands.'),
   p('neuschwanstein', '🏰', '新天鹅堡', 'Schloss Neuschwanstein', 10.75, 47.56, false, '童话国王路德维希二世的城堡。', 'Das Märchenschloss von König Ludwig II.'),
 ];
