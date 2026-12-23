@@ -6,7 +6,7 @@
 import * as store from '../store';
 import { LEGS } from '../content/legs';
 import { PAGES } from '../content/quests';
-import { speak, stopSpeaking } from '../story/speech';
+import { speak, stopSpeaking, voicesFor, preferredVoice, setPreferredVoice, isFemale } from '../story/speech';
 import { parentOk } from './extras';
 import { clipCount, downloadAllClips } from '../story/clips';
 
@@ -61,6 +61,8 @@ async function render(ctx: ParentCtx) {
     <h3>🔊 好听的声音</h3>
     <div class="sub">${clipCount() ? `已有 ${clipCount()} 句预先生成的声音。出发前连着 Wi-Fi 点一下，路上没网也能听。` : '还没有预先生成的声音，现在用 iPad 自带的声音（见 docs/DEPLOY-V1.md 第 7 节）。'}</div>
     ${clipCount() ? '<button class="p-chip" data-dl>⬇️ 下载全部声音（离线用）</button>' : ''}
+    <div class="sub">没有预先生成的句子用这台设备的声音念。在系统设置里下载了“高级 Premium”或“增强 Enhanced”的声音后，会自动优先用它。小扫默认用女孩子的声音（👧）；浏览器不告诉我们声音是男是女，选错了就在这里自己选，点 ▶︎ 试听。</div>
+    ${(['zh', 'de'] as const).map((l) => voiceRow(l)).join('')}
 
     <h3>📅 回到某一天开始时的样子</h3>
     ${Object.keys(snaps).length ? `<div class="p-chips">${Object.keys(snaps).sort().reverse().map((d) => `<button class="p-chip" data-day="${d}">${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))} 早上</button>`).join('')}</div>` : '<div class="sub">每天第一次打开时自动记一份。</div>'}
@@ -79,6 +81,13 @@ async function render(ctx: ParentCtx) {
     await store.undoTo(Number(b.dataset.undo));
     await ctx.refresh();
     render(ctx);
+  });
+  m.querySelectorAll<HTMLSelectElement>('select[data-voice]').forEach((sel) => sel.onchange = () => {
+    setPreferredVoice(sel.dataset.voice as 'zh' | 'de', sel.value);
+  });
+  m.querySelectorAll<HTMLButtonElement>('[data-try]').forEach((b) => b.onclick = () => {
+    const l = b.dataset.try as 'zh' | 'de';
+    speak(l === 'zh' ? '你好，我是小扫。我们一起去旅行吧！' : 'Hallo, ich bin Besi. Komm, wir reisen zusammen!', l, 4);
   });
   const dl = m.querySelector<HTMLButtonElement>('[data-dl]');
   if (dl) dl.onclick = () => downloadAllClips((d, t) => { dl.textContent = d < t ? `⬇️ ${d} / ${t}` : '✅ 都下载好了'; });
@@ -106,4 +115,15 @@ export function confirmDepart(fromName: string, toName: string, toDe: string): P
     layer.querySelector<HTMLButtonElement>('.go')!.onclick = () => done(true);
     layer.querySelector<HTMLButtonElement>('.no')!.onclick = () => done(false);
   });
+}
+
+function voiceRow(lang: 'zh' | 'de') {
+  const list = voicesFor(lang);
+  const pref = preferredVoice(lang);
+  const esc = (t: string) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const opts = [`<option value="">自动（最好的那个${list[0] ? '：' + esc(list[0].name) : ''}）</option>`]
+    .concat(list.map((v) => `<option value="${esc(v.voiceURI)}"${v.voiceURI === pref ? ' selected' : ''}>${isFemale(v) ? '👧 ' : ''}${esc(v.name)}</option>`));
+  return `<div class="p-voice"><span>${lang === 'zh' ? '中文' : 'Deutsch'}</span>
+    <select data-voice="${lang}">${opts.join('')}</select>
+    <button class="p-chip" data-try="${lang}" aria-label="试听">▶︎</button></div>`;
 }

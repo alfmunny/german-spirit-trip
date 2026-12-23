@@ -17,11 +17,43 @@ if (synth) {
 export let muted = false;
 export function setMuted(m: boolean) { muted = m; if (m) stopSpeaking(); }
 
+// Voice quality: Apple names downloaded voices "… (Premium)" / "… (Enhanced)" and puts
+// premium/enhanced in the voiceURI (com.apple.voice.premium.zh-CN.Yue). Rank those first,
+// so a Premium voice the parent downloaded wins over the compact default. Novelty voices
+// (Eloquence, Grandma, Bubbles …) go last. A parent can also pick one on the parent page.
+const NOVELTY = /eloquence|speech\.synthesis|grandma|grandpa|bubbles|bahh|bells|boing|jester|organ|superstar|trinoids|whisper|wobble|zarvox|bad news|good news|cellos|albert|fred|junior|ralph|kathy|eddy|flo|reed|rocko|sandy|shelley/i;
+// Browsers don't say whether a voice is female, so we go by known names. The broom is a
+// girl's voice (family wish 12/24): known female voices first, then unknown, known male last.
+const FEMALE = /tingting|ting-ting|lili|yu-?shu|lanlan|tiantian|tian-tian|meijia|xiaoxiao|xiaoyi|yunxia|huihui|yaoyao|google 普通话|anna|petra|helena|marlene|vicki|katja|amala|seraphina|google deutsch/i;
+const MALE = /\b(han|haohao|taotao|kangkang|yunxi|yunjian|yunyang|markus|yannick|martin|hans|conrad|killian|florian|stefan)\b/i;
+const DIALECT = /sichuan|shaanxi|panpan|cantonese|粤|shanghai/i;
+export function isFemale(v: SpeechSynthesisVoice) { return FEMALE.test(`${v.name} ${v.voiceURI}`); }
+function score(v: SpeechSynthesisVoice) {
+  const id = `${v.name} ${v.voiceURI}`;
+  if (NOVELTY.test(id) || DIALECT.test(id)) return -100;
+  let q = 0;
+  if (/premium/i.test(id)) q = 30;
+  else if (/enhanced|neural|natural/i.test(id)) q = 20;
+  else if (/google|microsoft/i.test(id)) q = 15;     // Chrome / Edge online voices on a Mac or PC
+  else if (v.localService === false) q = 5;
+  const g = FEMALE.test(id) ? 50 : MALE.test(id) ? -50 : 0;   // gender outranks quality
+  return g + q;
+}
+export function voicesFor(lang: 'zh' | 'de'): SpeechSynthesisVoice[] {
+  const want = lang === 'zh' ? /^(zh[-_]CN|cmn|zh$)/i : /^de([-_]|$)/i;
+  return voices.filter((v) => want.test(v.lang)).sort((a, b) => score(b) - score(a));
+}
+const PREF_KEY = (lang: string) => `voice:${lang}`;
+export function preferredVoice(lang: 'zh' | 'de') {
+  try { return localStorage.getItem(PREF_KEY(lang)) ?? ''; } catch { return ''; }
+}
+export function setPreferredVoice(lang: 'zh' | 'de', uri: string) {
+  try { uri ? localStorage.setItem(PREF_KEY(lang), uri) : localStorage.removeItem(PREF_KEY(lang)); } catch { /* private mode */ }
+}
 function pickVoice(lang: 'zh' | 'de') {
-  const want = lang === 'zh' ? ['zh-CN', 'zh_CN', 'zh'] : ['de-DE', 'de_DE', 'de'];
-  // Prefer higher-quality voices when present (names vary by OS).
-  const pool = voices.filter((v) => want.some((w) => v.lang.startsWith(w)));
-  return pool.find((v) => /premium|enhanced|natural|Tingting|Anna|Petra/i.test(v.name)) ?? pool[0];
+  const pool = voicesFor(lang);
+  const pref = preferredVoice(lang);
+  return (pref && pool.find((v) => v.voiceURI === pref)) || pool[0];
 }
 
 // Only one reading at a time, app-wide. Starting a new one (or stopSpeaking) ends the

@@ -128,6 +128,8 @@ Fly.io 上的一台小机器（法兰克福 fra）
    npm run tts -- --dry                             # 看有多少字
    npm run tts -- --voices                          # 列出可用的声音
    npm run tts -- --sample 声音1,声音2,声音3          # 每个声音念 3 句样本
+   # 小扫是女孩子的声音：样本挑 2–3 个年轻女声（--voices 列表里看 gender / age / description）。
+   # 歌德等人物以后可以用成年男声单独生成。
    npm run dev                                      # 打开 /german-spirit-trip/audio/samples/ 听，选一个
    npm run tts -- --zh 选好的声音 --de 选好的声音 --groups intro,tour,leg,cards   # 先生成最重要的
    npm run tts -- --zh 选好的声音 --de 选好的声音 --langs zh                     # 再把中文全部生成
