@@ -45,8 +45,10 @@ export function openTale(t: Tale, lang: 'zh' | 'de' = 'zh', onClose?: () => void
     while (playing && i < t.scenes.length && my === token) {
       show();
       const text = t.scenes[i][lang];
-      await speak(text, lang, estimate(text, lang));
+      const ok = await speak(text, lang, estimate(text, lang));
       if (my !== token || !playing) return;
+      // Something else started reading: stop here instead of reading over it.
+      if (!ok) { playing = false; $('[data-act=play]').textContent = '▶'; return; }
       await new Promise((r) => setTimeout(r, 350));
       if (my !== token || !playing) return;
       if (i < t.scenes.length - 1) i++;

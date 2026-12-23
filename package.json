@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "map": "node scripts/build-map.mjs"
+    "map": "node scripts/build-map.mjs",
+    "tts": "tsx scripts/tts/build.ts"
   },
   "dependencies": {
     "d3-geo": "^3.1.1",
@@ -16,6 +17,7 @@
   },
   "devDependencies": {
     "@types/d3-geo": "^3.1.0",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.0",
     "vite": "^8.0.0",
     "vite-plugin-pwa": "^2.0.0"

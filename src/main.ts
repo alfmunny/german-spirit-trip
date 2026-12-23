@@ -195,8 +195,8 @@ async function boot() {
     // Read the whole card aloud (names, facts, crest story, river path, status…).
     card.querySelector<HTMLButtonElement>('[data-act=read]')!.onclick = () => {
       const parts = [...card.querySelectorAll<HTMLElement>(lang === 'zh' ? '[data-say=zh]' : '[data-say=de]')].map((e) => e.textContent!.trim()).filter(Boolean);
-      const text = parts.join('。');
-      speak(text, lang, Math.max(3, text.length / (lang === 'zh' ? 4.2 : 14)));
+      // One piece at a time, so each can use its pre-generated natural voice clip.
+      (async () => { for (const t of parts) if (!(await speak(t, lang, Math.max(2, t.length / (lang === 'zh' ? 4.2 : 14))))) return; })();
     };
     // Tap any piece of text: it is read on its own (哪里不懂点哪里).
     card.onclick = (e) => {

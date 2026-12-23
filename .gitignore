@@ -170,3 +170,6 @@ data/raw/
 server/data/
 /data/app.db*
 /data/photos/
+
+# Generated narration (scripts/tts/build.ts) — shipped by fly deploy, not committed
+public/audio/

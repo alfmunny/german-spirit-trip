@@ -8,6 +8,7 @@ import { LEGS } from '../content/legs';
 import { PAGES } from '../content/quests';
 import { speak, stopSpeaking } from '../story/speech';
 import { parentOk } from './extras';
+import { clipCount, downloadAllClips } from '../story/clips';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const modal = () => document.getElementById('modal')!;
@@ -57,6 +58,10 @@ async function render(ctx: ParentCtx) {
       return `<button class="p-row" data-undo="${idx}"><b>${hm(h.at)}</b> ${esc(h.label)} <em>撤销到这一步之前</em></button>`;
     }).join('')}</div>` : '<div class="sub">还没有操作记录。</div>'}
 
+    <h3>🔊 好听的声音</h3>
+    <div class="sub">${clipCount() ? `已有 ${clipCount()} 句预先生成的声音。出发前连着 Wi-Fi 点一下，路上没网也能听。` : '还没有预先生成的声音，现在用 iPad 自带的声音（见 docs/DEPLOY-V1.md 第 7 节）。'}</div>
+    ${clipCount() ? '<button class="p-chip" data-dl>⬇️ 下载全部声音（离线用）</button>' : ''}
+
     <h3>📅 回到某一天开始时的样子</h3>
     ${Object.keys(snaps).length ? `<div class="p-chips">${Object.keys(snaps).sort().reverse().map((d) => `<button class="p-chip" data-day="${d}">${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))} 早上</button>`).join('')}</div>` : '<div class="sub">每天第一次打开时自动记一份。</div>'}
   </div>`;
@@ -75,6 +80,8 @@ async function render(ctx: ParentCtx) {
     await ctx.refresh();
     render(ctx);
   });
+  const dl = m.querySelector<HTMLButtonElement>('[data-dl]');
+  if (dl) dl.onclick = () => downloadAllClips((d, t) => { dl.textContent = d < t ? `⬇️ ${d} / ${t}` : '✅ 都下载好了'; });
   m.querySelectorAll<HTMLButtonElement>('[data-day]').forEach((b) => b.onclick = async () => {
     const snap = (await store.getDaySnaps())[b.dataset.day!];
     if (!snap) return;

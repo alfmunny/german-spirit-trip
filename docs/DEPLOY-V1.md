@@ -3,7 +3,8 @@
 目标：一个能装在 iPad 主屏幕上的网页 App，**第一版就能问 AI**。只有一台小服务器，只用你自己的 Claude API key，不需要别的账号或 key。
 
 > 这份是 `ARCHITECTURE.md` 和 `BUILD-PLAN.md` 的“今晚精简版”。和它们不一样的地方以这里为准：
-> 网页和 API 放在**同一个网址**（Fly.io），不再分 GitHub Pages + API 两个地方；语音第一版用 iPad 自带的，ElevenLabs 以后再加。
+> 网页和 API 放在**同一个网址**（Fly.io），不再分 GitHub Pages + API 两个地方。
+> **声音（12/24 改）**：第一版就要好听的声音，分两种：固定的内容提前生成好（第 7 节），AI 的回答由服务器实时生成。只多一个 ElevenLabs 的 key。
 
 ---
 
@@ -38,8 +39,10 @@ Fly.io 上的一台小机器（法兰克福 fra）
 | 后端放哪 | **Fly.io**，一台 shared-cpu-1x 小机器 + 1 GB 卷 | 一条命令部署，自动 HTTPS，法兰克福离我们近；SQLite 和照片都在卷上。费用每月几美元，以 [Fly.io 价格页](https://fly.io/docs/about/pricing/) 为准 |
 | 后端语言 | TypeScript + Fastify + better-sqlite3 + zod | 和前端同一种语言，Claude Code 写起来最顺 |
 | AI | Claude API，模型 `claude-opus-5-6` | 你已有 key。问答用 `effort: "low"`，快又便宜 |
-| 听孩子说话 | iPad 自带的语音识别 / 键盘上的 🎤 听写 | Claude 的 key 不能把声音转成文字；第一版不加第二个 key |
-| 念给孩子听 | iPad 自带的声音（Web Speech） | 免费、离线也能用；先在 iPad 里下载“高级”中文和德文声音（见第 5 步） |
+| 听孩子说话 | iPad 自带的语音识别 / 键盘上的 🎤 听写 | Claude 的 key 不能把声音转成文字 |
+| 念固定的内容 | **提前生成的 ElevenLabs 音频**，一句一个文件（第 7 节） | 声音自然；生成一次，路上不花钱，没网也能放 |
+| 念 AI 的回答 | 服务器 `/api/tts` → ElevenLabs Flash（实时） | 每次回答都不一样，只能现做；没网或超额时用 iPad 自带声音 |
+| 兜底 | iPad 自带的声音（Web Speech） | 任何一句没有音频文件时自动用它，App 不会卡住 |
 
 ## 3. 安全（网站在公网上）
 
@@ -71,6 +74,10 @@ Fly.io 上的一台小机器（法兰克福 fra）
 >
 > 回答一边流式显示，一边用 iPad 自带声音读出来（按句子切开读）。删掉卡片上原来的“写下一个问题”打字框；打字只给家长（小的 ⌨️）。
 
+### S3b · AI 回答用好听的声音念（约 30 分钟）
+
+> `POST /api/tts {text, lang}`：用环境变量 `ELEVENLABS_API_KEY` 调 ElevenLabs（模型 `eleven_flash_v2_5`，`output_format=mp3_44100_64`，声音用 `public/audio/manifest.json` 里选好的那个），把 MP3 流式返回，同时按 `sha256(lang|text)` 缓存在 `/data/tts/`。只给登录的设备用，每天字数上限 `DAILY_TTS_CHARS`（建议 4000），超过就返回 429。前端 `src/story/speech.ts` 的顺序是：预先生成的音频 → `/api/tts`（只用于 AI 回答）→ iPad 自带声音。注意 `speak()` 已经保证同一时间只有一个声音：新的开始时旧的会立刻停，并返回 `false`。
+
 ### S4 · 照片和录音上传（约 40 分钟）
 
 > `POST /api/photos`（multipart）：照片用 `sharp` 转成最长边 2000 的 JPEG + 400 的缩略图，存 `/data/photos/<id>.jpg`；录音原样存 `/data/audio/<id>.<ext>`。SQLite 的 `photos` 表只存 id、文件名、`kind`（photo / audio / drawing）、feature_id、时间。前端仍然先存 IndexedDB，有网时后台上传（简单的 outbox：失败就下次再试）。
@@ -89,13 +96,14 @@ Fly.io 上的一台小机器（法兰克福 fra）
    ```bash
    fly launch --no-deploy --region fra          # 选一个 app 名字，它就是网址 <名字>.fly.dev
    fly volumes create data --region fra --size 1
-   fly secrets set ANTHROPIC_API_KEY=...  FAMILY_PASSWORD=...  DAILY_AI_BUDGET_USD=2
+   fly secrets set ANTHROPIC_API_KEY=...  ELEVENLABS_API_KEY=...  FAMILY_PASSWORD=...  DAILY_AI_BUDGET_USD=2  DAILY_TTS_CHARS=4000
    fly deploy
    ```
    以后每次改完：`fly deploy`。看日志：`fly logs`。
 4. **装到 iPad 上**：用 Safari 打开 `https://<名字>.fly.dev`，输入家庭密码，点分享 → “添加到主屏幕”。以后从主屏幕图标打开。**之后不要换网址**。
 5. **iPad 设置**：
-   - 设置 → 辅助功能 → 朗读内容 → 声音：下载“中文（普通话）”和“德语”的**高级 / 增强**声音，念得会自然很多，而且离线也能用。
+   - 设置 → 辅助功能 → 朗读内容 → 声音：下载“中文（普通话）”和“德语”的**高级 / 增强**声音。这是兜底用的：哪一句没有生成好的音频时，用它念。
+   - 连着 Wi-Fi 打开家长页（长按播放按钮），点“⬇️ 下载全部声音”，路上没网也能听。
    - 设置 → 通用 → 键盘：打开“启用听写”（键盘上的 🎤 才会出现）。
    - 第一次说话、拍照时，允许麦克风和相机。
 6. **备份到自己电脑**（出发前一次，路上每隔几天一次）：
@@ -109,7 +117,48 @@ Fly.io 上的一台小机器（法兰克福 fra）
 - **主屏幕 App 里能不能直接说话识别**：iPad 的 Safari 支持 `webkitSpeechRecognition`，但有报告说在“添加到主屏幕”的 App 模式下会报错或不可用（见 [Apple 开发者论坛](https://developer.apple.com/forums/thread/748048)、[WebKit bug 225298](https://bugs.webkit.org/show_bug.cgi?id=225298)、[What PWA Can Do Today](https://whatpwacando.today/speech-recognition)），而且要开着 Siri。S3 的做法是两种都支持：能用就直接说，不能用就自动换成键盘听写，孩子都只要按 🎤 说话。部署后第一件事：在主屏幕 App 里试一次，再在 Safari 里试一次。
 - **念的声音**：下载了高级声音后，在 App 里点“朗读”听一下中文和德文。
 
-## 7. 每月大概多少钱
+## 7. 好听的声音：提前生成（你在终端里跑）
+
+固定的内容（开篇、飞越德国、章节旁白、地点卡片、童话传说、人物、线索）一句生成一个 MP3，文件名是“语言 + 句子”的哈希。改了一句话，只会重新生成那一句。App 先放音频，没有就用 iPad 自带声音，所以**生成一部分也能用**。
+
+1. 注册 [ElevenLabs](https://elevenlabs.io/pricing)，选付费的 **Creator** 套餐（每月约 100,000 积分，价格以官网为准），旅行结束后可以取消。在设置里建一个 API key。
+2. 在终端里（仓库根目录）：
+   ```bash
+   export ELEVENLABS_API_KEY=...                    # 只在终端里，别提交，别发到聊天里
+   npm run tts -- --dry                             # 看有多少字
+   npm run tts -- --voices                          # 列出可用的声音
+   npm run tts -- --sample 声音1,声音2,声音3          # 每个声音念 3 句样本
+   npm run dev                                      # 打开 /german-spirit-trip/audio/samples/ 听，选一个
+   npm run tts -- --zh 选好的声音 --de 选好的声音 --groups intro,tour,leg,cards   # 先生成最重要的
+   npm run tts -- --zh 选好的声音 --de 选好的声音 --langs zh                     # 再把中文全部生成
+   fly deploy                                       # 音频跟着部署上去
+   ```
+   以后改了文字，再跑一次同样的命令就只补新的句子；加 `--prune` 会删掉没用的旧文件。
+3. 音频放在 `public/audio/`，**不进 Git**（仓库是公开的，而且文件大），`fly deploy` 会把它一起带上去。换电脑时重新生成即可。
+
+**现在有多少字（12/24 统计）**：一共 1,519 句、约 65,000 字，其中中文约 18,400 字，德文约 46,700 字（德文字母多，所以字数大）。
+
+| 部分 | 中文 | 德文 |
+|---|---|---|
+| 开篇 | 291 | 804 |
+| 飞越德国 | 1,014 | 2,655 |
+| 章节旁白 | 380 | 951 |
+| 地点 / 州 / 河的卡片 | 2,961 | 8,226 |
+| 童话 | 2,152 | 6,033 |
+| 作品故事 | 1,984 | 5,160 |
+| 传说 | 5,659 | 14,539 |
+| 人物 | 2,202 | 4,069 |
+| 寻宝线索 | 1,639 | 3,860 |
+| 和朋友 | 124 | 404 |
+
+**积分估算**（`eleven_multilingual_v2` 约 1 积分 / 字，Flash 约 0.5，以官网为准）：
+- 先生成：全部中文（约 18,400）+ 德文的开篇、飞越德国、章节、卡片（约 12,600）≈ **31,000 积分**。
+- AI 回答实时念（Flash）：每个回答约 80 个中文字 ≈ 40 积分；每天 50 个，12 天 ≈ **24,000 积分**。
+- 以后还要写的作品长故事（浮士德等，每个 5–10 分钟）大约再加 25,000 字。
+- 合计约 55,000–80,000，**Creator 套餐（约 100,000 / 月）够用**；最便宜的 Starter（约 30,000）只够中文的固定内容。德文的长故事可以等积分有剩再生成。
+
+## 8. 每月大概多少钱
 
 - Fly.io：一台小机器 + 1 GB 卷，每月几美元（以价格页为准）。
 - Claude：按用量，有每天上限。按每天 2 美元上限，最多约 60 美元一个月；实际一般远少于这个。
+- ElevenLabs：Creator 套餐一个月（约 22 美元，以官网为准），旅行完可以取消；已经生成的音频文件留着继续用。

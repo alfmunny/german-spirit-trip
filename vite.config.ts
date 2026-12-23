@@ -9,7 +9,13 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icons/*.png'],
-      workbox: { globPatterns: ['**/*.{js,css,html,png,jpg,webp,svg,json,woff2}'], maximumFileSizeToCacheInBytes: 5 * 1024 * 1024 },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,png,jpg,webp,svg,json,woff2}'],
+        globIgnores: ['audio/**'],
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        // Narration clips: cached the first time they play, or all at once from the parent page.
+        runtimeCaching: [{ urlPattern: /\/audio\/.*\.mp3$/, handler: 'CacheFirst', options: { cacheName: 'narration', expiration: { maxEntries: 5000 } } }],
+      },
       manifest: {
         name: '德国精神之旅 · Reise durch Deutschland',
         short_name: '德国精神之旅',

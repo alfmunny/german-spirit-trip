@@ -143,7 +143,11 @@ export class StoryPlayer {
       else { this.playing = false; this.follow = false; this.ev.onState(false); this.ev.onFinish(); }
     };
     this.onArrive = () => { moved = true; next(); };
-    speak(text, this.lang, est).then(() => { spoken = true; next(); });
+    speak(text, this.lang, est).then((ok) => {
+      if (token !== this.token) return;
+      if (!ok) { this.pause(); return; }   // another reading took over: pause, don't talk over it
+      spoken = true; next();
+    });
   }
 
   private onArrive: () => void = () => {};

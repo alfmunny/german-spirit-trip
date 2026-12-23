@@ -54,8 +54,9 @@ export function playTour(map: MapView, tour: Tour): TourHandle {
     ask.hidden = true;
     stopSpeaking();
     if (!playing || !auto) return;
-    speak(s.text.zh, 'zh', Math.max(2.5, s.text.zh.length / 4.2)).then(() => {
+    speak(s.text.zh, 'zh', Math.max(2.5, s.text.zh.length / 4.2)).then((ok) => {
       if (my !== token || !playing) return;
+      if (!ok) { setPlaying(false); return; }
       if (s.ask) return showAsk(s, my);
       setTimeout(() => { if (my === token && playing) show(i + 1); }, 700);
     });
@@ -74,7 +75,7 @@ export function playTour(map: MapView, tour: Tour): TourHandle {
       // Learning, not scoring: any answer gets the explanation, then the tour goes on.
       const msg = c.right ? a.explain.zh : `想一想……${a.explain.zh.replace(/^对！/, '')}`;
       ask.innerHTML = `<b>${esc(msg)}</b>`;
-      speak(msg, 'zh', Math.max(3, msg.length / 4.2)).then(() => { if (my === token && playing) setTimeout(() => show(i + 1), 600); });
+      speak(msg, 'zh', Math.max(3, msg.length / 4.2)).then((ok) => { if (ok && my === token && playing) setTimeout(() => show(i + 1), 600); });
     });
   };
 

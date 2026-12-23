@@ -8,7 +8,7 @@ import { speak, stopSpeaking } from '../story/speech';
 interface Shot { cls: string; art: string; zh: string; de: string }
 
 const PAGES5 = ['💡', '💪', '🧚', '🔍', '✒️'];
-const SHOTS: Shot[] = [
+export const SHOTS: Shot[] = [
   { cls: 'night', art: '<div class="i-moon">🌙</div><div class="i-house">🏠</div><div class="i-stars">✨　✨　✨</div>',
     zh: '很久很久以前，在一个叫魏玛的小城里，住着一位诗人，他叫歌德。', de: 'Vor langer Zeit lebte in der kleinen Stadt Weimar ein Dichter namens Goethe.' },
   { cls: 'study', art: '<div class="i-desk">🕯️ <span class="i-book">📖</span> 🪶</div>',
@@ -69,7 +69,8 @@ export function playIntro(): Promise<void> {
       el.querySelectorAll('.i-dots i').forEach((d, j) => d.classList.toggle('on', j <= k));
       const est = Math.max(3, s.zh.length / 4.2);
       const shown = Date.now();
-      speak(s.zh, 'zh', est).then(() => {
+      speak(s.zh, 'zh', est).then((ok) => {
+        if (!ok) return;
         const wait = Math.max(600, 2500 - (Date.now() - shown));   // pictures stay at least ~2.5 s
         setTimeout(() => { if (my === token && i === k) show(k + 1); }, wait);
       });
