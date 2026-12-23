@@ -1,6 +1,6 @@
 import type { Bi } from './types';
 
-// Day plan. 12/24–12/31 confirmed by the family on 2026-12-23; days from 1/1 are still DRAFT.
+// Day plan. all dates confirmed by the family on 2026-12-23; only the 1/1 town (Lübeck vs Hamburg) and the 1/4 Coburg stop are open.
 // Edit this file, not the code. Chapters: 1 发明 Stuttgart, 2 力量 Dortmund,
 // 3 童话 Hannover, 4 好奇 Braunschweig, 5 诗与音乐 Weimar, 6 尾声 home.
 export interface TripDay {
@@ -28,8 +28,9 @@ export const TRIP: TripDay[] = [
   { date: '2026-12-29', title: T('童话之路', 'Märchenstraße'), from: 'hannover', to: 'hannover', stay: T('朋友家', 'bei Freunden'), legIds: [], optionalStops: ['poi:rattenfaenger', 'poi:muenchhausen', 'poi:hannover-zoo'], chapter: 3, dayTask: ['quiz', 'ask'] },
   { date: '2026-12-30', title: T('去狮子城布伦瑞克', 'In die Löwenstadt Braunschweig'), from: 'hannover', to: 'braunschweig', stay: T('朋友家（2 晚）', 'bei Freunden (2 Nächte)'), legIds: [], optionalStops: ['poi:phaeno', 'poi:braunschweig-loewe'], dayTask: ['arrive', 'story', 'ask'] },
   { date: '2026-12-31', title: T('跨年夜', 'Silvester'), from: 'braunschweig', to: 'braunschweig', stay: T('朋友家', 'bei Freunden'), legIds: [], optionalStops: ['poi:braunschweig-loewe'], chapter: 4, dayTask: ['quiz', 'ask'] },
-  // DRAFT from here on (leave Braunschweig 1/1)
-  { date: '2027-01-01', title: T('新年！翻过哈茨山去魏玛', 'Neujahr: über den Harz nach Weimar'), from: 'braunschweig', to: 'weimar', stay: T('魏玛酒店（待定）', 'Hotel in Weimar (offen)'), legIds: [], optionalStops: ['poi:brocken'], dayTask: ['arrive', 'story', 'ask'] },
-  { date: '2027-01-02', title: T('把书还给歌德', 'Das Buch zurück zu Goethe'), from: 'weimar', to: 'coburg', stay: T('科堡（待定）', 'Coburg (offen)'), legIds: [], optionalStops: ['poi:goethe-schiller', 'poi:feengrotten', 'poi:veste-coburg'], chapter: 5, dayTask: ['quiz', 'ask', 'photo'] },
-  { date: '2027-01-03', title: T('回家，写成一本书', 'Heimfahrt: unser Reisebuch'), from: 'coburg', to: 'muenchen', stay: T('家', 'Zuhause'), legIds: [], optionalStops: ['poi:veste-coburg', 'city:bamberg'], chapter: 6, dayTask: ['arrive', 'ask'] },
+  // From 1/1: dates confirmed (2026-12-23); the 1/1 overnight town is a PROPOSAL (Lübeck recommended, Hamburg alternative).
+  { date: '2027-01-01', title: T('新年！去汉萨城吕贝克（建议）', 'Neujahr: in die Hansestadt Lübeck (Vorschlag)'), from: 'braunschweig', to: 'luebeck', stay: T('吕贝克酒店（待订，备选汉堡）', 'Hotel in Lübeck (offen, Alternative Hamburg)'), legIds: [], optionalStops: ['poi:holstentor'], dayTask: ['arrive', 'story', 'ask'] },
+  { date: '2027-01-02', title: T('长途去魏玛', 'Lange Fahrt nach Weimar'), from: 'luebeck', to: 'weimar', stay: T('魏玛（2 晚）', 'Weimar (2 Nächte)'), legIds: [], optionalStops: ['poi:brocken'], dayTask: ['arrive', 'story', 'ask'] },
+  { date: '2027-01-03', title: T('把书还给歌德', 'Das Buch zurück zu Goethe'), from: 'weimar', to: 'weimar', stay: T('魏玛', 'Weimar'), legIds: [], optionalStops: ['poi:goethe-schiller'], chapter: 5, dayTask: ['quiz', 'ask', 'photo'] },
+  { date: '2027-01-04', title: T('回家，写成一本书', 'Heimfahrt: unser Reisebuch'), from: 'weimar', to: 'muenchen', stay: T('家', 'Zuhause'), legIds: [], optionalStops: ['poi:veste-coburg', 'poi:feengrotten'], chapter: 6, dayTask: ['arrive', 'ask'] },
 ];

@@ -55,6 +55,7 @@ export const CITIES: City[] = [
   c('hamburg', '汉堡', 'Hamburg', 9.993, 53.551, 2, 'hh'),
   c('bremen', '不来梅', 'Bremen', 8.807, 53.079, 2, 'hb', ['《不来梅的音乐家》：驴、狗、猫和公鸡。', 'Die Bremer Stadtmusikanten: Esel, Hund, Katze und Hahn.']),
   c('kiel', '基尔', 'Kiel', 10.134, 54.323, 2, 'sh'),
+  c('luebeck', '吕贝克', 'Lübeck', 10.687, 53.866, 2, 'sh', ['汉萨同盟的女王城，杏仁糖和托马斯·曼的故乡。', 'Königin der Hanse, Heimat von Marzipan und Thomas Mann.']),
   c('schwerin', '什未林', 'Schwerin', 11.415, 53.629, 2, 'mv'),
   c('potsdam', '波茨坦', 'Potsdam', 13.065, 52.391, 2, 'bb'),
   c('magdeburg', '马格德堡', 'Magdeburg', 11.628, 52.120, 2, 'st'),
@@ -104,6 +105,7 @@ export const POIS: Poi[] = [
   p('goethe-schiller', '📜', '歌德-席勒像', 'Goethe-Schiller-Denkmal', 11.33, 50.98, false, '两位大诗人并肩站在魏玛剧院前。小扫要在这里把书还给歌德。', 'Die zwei Dichter stehen vor dem Theater. Hier bringt Besi das Buch zurück.'),
   p('zeiss-planetarium', '🔭', '蔡司天文馆', 'Zeiss-Planetarium', 11.60, 50.93, true, '世界上最老的天文馆之一。', 'Eines der ältesten Planetarien der Welt.'),
   p('feengrotten', '💎', '仙女洞', 'Feengrotten', 11.35, 50.65, true, '五彩的钟乳石洞穴。', 'Bunte Tropfsteinhöhle.'),
+  p('holstentor', '🏰', '荷尔斯滕门', 'Holstentor', 10.680, 53.866, false, '吕贝克的老城门，两座圆塔像一对胖胖的兄弟。', 'Das alte Stadttor von Lübeck mit zwei dicken Türmen.'),
   p('veste-coburg', '🏰', '科堡城堡', 'Veste Coburg', 10.99, 50.27, true, '德国最大的城堡之一。', 'Eine der größten Burgen Deutschlands.'),
   p('neuschwanstein', '🏰', '新天鹅堡', 'Schloss Neuschwanstein', 10.75, 47.56, false, '童话国王路德维希二世的城堡。', 'Das Märchenschloss von König Ludwig II.'),
 ];
