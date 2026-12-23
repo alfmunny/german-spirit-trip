@@ -48,20 +48,21 @@ export const PAGES: Record<number, Bi> = {
 };
 
 export const CLUES: Clue[] = [
-  // Page 1 · Stuttgart 12/25 + Mainz 12/26 (no car museums: family's choice)
-  { id: 'clue:ch1:muenster', chapter: 1, place: 'poi:ulmer-muenster', kind: 'outdoor', picture: '⛪', date: '2026-12-25',
-    clue: T('路上找一座教堂，它的尖塔是全世界最高的。', 'Finde auf dem Weg die Kirche mit dem höchsten Turm der Welt.'),
+  // Page 1 · Stuttgart 12/25 + Mainz 12/26 (no car museums: family's choice).
+// Stuttgart is completable without getting out: TV tower from the car + Gutenberg on 12/26.
+  { id: 'clue:ch1:muenster', chapter: 1, place: 'poi:ulmer-muenster', kind: 'car', picture: '⛪', date: '2026-12-25',
+    clue: T('快到乌尔姆了！从车窗找一座尖尖的教堂塔，它是全世界最高的。', 'Gleich kommt Ulm! Such aus dem Fenster den spitzen Kirchturm, den höchsten der Welt.'),
     lookFor: T('乌尔姆大教堂的高尖塔', 'der hohe Turm des Ulmer Münsters'),
     found: T('找到了！161 米，比 50 层楼还高。你猜要爬多少级台阶？768 级！', 'Gefunden! 161 Meter. Rate mal, wie viele Stufen? 768!') },
-  { id: 'clue:ch1:tower', chapter: 1, place: 'poi:fernsehturm-stuttgart', kind: 'outdoor', picture: '📡', date: '2026-12-25',
+  { id: 'clue:ch1:tower', chapter: 1, place: 'poi:fernsehturm-stuttgart', kind: 'car', picture: '📡', date: '2026-12-25',
     clue: T('找一根插在山上的大针，它能把电视画面送到每家每户。', 'Finde die große Nadel auf dem Berg, die Fernsehbilder in alle Häuser schickt.'),
     lookFor: T('斯图加特电视塔（细高的水泥塔，顶上有圆盘）', 'der Stuttgarter Fernsehturm'),
-    found: T('这是世界上第一座这样的电视塔！后来全世界都学它。', 'Das war der erste Fernsehturm dieser Art. Die ganze Welt hat ihn nachgebaut.') },
-  { id: 'clue:ch1:schiller', chapter: 1, place: 'poi:schillerdenkmal', kind: 'outdoor', picture: '🗽', date: '2026-12-25',
+    found: T('这是世界上第一座这样的电视塔！后来全世界都学它。这时候席勒出场了（游戏里）：“我小时候就在斯图加特上学。下一条线索和一个大发明有关，明天去美因茨找找吧！”', 'Der erste Fernsehturm dieser Art! Jetzt erscheint Schiller (im Spiel): „Ich ging hier zur Schule. Morgen in Mainz wartet eine große Erfindung.“') },
+  { id: 'clue:ch1:schiller', chapter: 1, place: 'poi:schillerdenkmal', kind: 'outdoor', picture: '🗽', date: '2026-12-25', bonus: true,  // optional: pedestrian zone, only if we have time
     clue: T('在老城的广场上，找一位站得高高的诗人，他低着头在想事情。', 'Finde auf dem Platz in der Altstadt den Dichter, der hoch oben steht und nachdenkt.'),
     lookFor: T('斯图加特席勒广场上的席勒铜像', 'das Schillerdenkmal auf dem Schillerplatz'),
     found: T('这是席勒！他在斯图加特上过学，晚上偷偷写故事。他说：下一页书和一个“发明”有关，去美因茨找找吧！（这是游戏里的话）', 'Das ist Schiller! Er ging hier zur Schule. Im Spiel sagt er: Die nächste Spur führt nach Mainz.') },
-  { id: 'clue:ch1:gutenberg', chapter: 1, place: 'poi:gutenberg-museum', kind: 'museum', picture: '🖨️', date: '2026-12-26', backup: 'clue:ch1:schiller',
+  { id: 'clue:ch1:gutenberg', chapter: 1, place: 'poi:gutenberg-museum', kind: 'museum', picture: '🖨️', date: '2026-12-26', backup: 'clue:ch1:tower',
     clue: T('在美因茨找一台很老很老的机器，它能把字一个一个印到纸上。', 'Finde in Mainz die uralte Maschine, die Buchstaben auf Papier druckt.'),
     lookFor: T('古腾堡博物馆里的印刷机、金属活字或古腾堡圣经', 'eine Druckerpresse, Bleibuchstaben oder die Gutenberg-Bibel im Museum'),
     found: T('以前的书要用手一个字一个字抄，古腾堡发明了印刷，书一下子多了起来。小扫的魔法书也是印出来的哦！', 'Früher schrieb man Bücher mit der Hand ab. Gutenberg erfand den Druck. Auch Besis Zauberbuch ist gedruckt!'),

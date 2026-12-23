@@ -68,7 +68,7 @@ export const CHARACTERS: Character[] = [
     places: ['city:stuttgart', 'city:weimar', 'poi:schillers-wohnhaus'],
     role: T('歌德最好的朋友。在斯图加特出场帮忙找第一页，到魏玛和歌德重逢。', 'Goethes bester Freund. Hilft in Stuttgart und trifft Goethe in Weimar wieder.'),
     appears: [
-      { chapter: 1, date: '2026-12-25', how: T('席勒在斯图加特上过学，他告诉小扫：第一页藏在“发明”里。', 'Schiller ging in Stuttgart zur Schule und gibt Besi den ersten Hinweis.') },
+      { chapter: 1, date: '2026-12-25', how: T('孩子从车上拍到电视塔时，席勒出场：他在斯图加特上过学，告诉小扫第一页藏在“发明”里。席勒广场上的铜像是可选的探索点。', 'Wenn die Kinder den Fernsehturm entdecken, erscheint Schiller mit dem ersten Hinweis.') },
       { chapter: 5, date: '2027-01-03', how: T('在他的黄房子里等孩子，和歌德一起迎接魔法书回家。', 'Wartet im gelben Haus und begrüßt mit Goethe das Buch.') },
     ],
     life: T('席勒在斯图加特旁边长大，上的是一所管得很严的军校，他偷偷在晚上写剧本。后来他逃走了，去当作家。在魏玛他和歌德成了好朋友，两个人一起写作、互相帮忙。他写字的时候喜欢闻抽屉里烂苹果的味道！',
