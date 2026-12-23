@@ -10,6 +10,9 @@ import * as store from './store';
 import { openCharacters, openPlan, pagesFromClues } from './ui/extras';
 import { TALES, talesFor } from './content/tales';
 import { openTale } from './ui/talePlayer';
+import { RIVER_FLOW, downstream, seaOf } from './content/rivers';
+import { TOURS } from './content/tours';
+import { playTour, activeTour } from './ui/tourPlayer';
 import { openParent, confirmDepart } from './ui/parent';
 import { onLongPress } from './ui/extras';
 import { playIntro, introSeen } from './ui/intro';
@@ -22,9 +25,9 @@ let lang: Lang = 'zh';
 let crests: Record<string, store.CrestRec> = {};
 const KIND_LABEL: Record<string, [string, string]> = {
   state: ['联邦州', 'Bundesland'], river: ['河流', 'Fluss'], mountain: ['山脉', 'Gebirge'],
-  peak: ['山峰', 'Berg'], city: ['城市', 'Stadt'], poi: ['地点', 'Ort'],
+  peak: ['山峰', 'Berg'], city: ['城市', 'Stadt'], poi: ['地点', 'Ort'], confluence: ['两河相遇', 'Mündung'],
 };
-const KIND_ICON: Record<string, string> = { state: '🗺️', river: '🌊', mountain: '⛰️', peak: '🏔️', city: '🏙️', poi: '📍' };
+const KIND_ICON: Record<string, string> = { state: '🗺️', river: '🌊', mountain: '⛰️', peak: '🏔️', city: '🏙️', poi: '📍', confluence: '💧' };
 
 async function boot() {
   const app = new Application();
@@ -102,6 +105,7 @@ async function boot() {
   onLongPress($('btn-play'), openParentPage);
   { const c = await store.kvGet<number>('broomCue'); if (c != null && c >= 0) player.placeAt(c); }
   $('btn-intro').onclick = () => playIntro();
+  $('btn-tour').onclick = () => { if (player.isPlaying) player.pause(); closeCard(); map.stopLeaf(); playTour(map, TOURS[0]); };
   if (!(await introSeen())) playIntro();
   $('sub-prev').onclick = () => player.jump(player.cueIndex - 1);
   $('sub-next').onclick = () => player.jump(player.cueIndex + 1);
@@ -126,6 +130,7 @@ async function boot() {
 
   // ---- feature card ----
   map.onSelect = (f) => {
+    if (f) activeTour()?.pause();   // tapping something pauses the tour
     if (!f) { map.select(null); closeCard(); return; }
     map.select(f.id);
     openCard(f);
@@ -152,12 +157,13 @@ async function boot() {
         <div class="card-icon">${isState ? crestSvg(st!, 'lit', 48) : esc(f.icon ?? KIND_ICON[f.kind])}</div>
         <div>
           <div class="card-kind">${kzh} · ${kde}</div>
-          <div class="card-name">${esc(f.name.zh)}</div>
-          <div class="card-name-de">${esc(f.name.de)}</div>
+          <div class="card-name" data-say="zh">${esc(f.name.zh)}</div>
+          <div class="card-name-de" data-say="de">${esc(f.name.de)}</div>
         </div>
       </div>
       ${talesFor(f.id).map((t) => `<button class="tale-btn" data-tale="${t.id}"><span class="tb-ico">📖</span><span><b>听完整故事</b><br>${esc(t.title.zh)} · ${esc(t.title.de)}</span></button>`).join('')}
-      ${f.facts ? `<div class="card-facts"><div>${esc(f.facts.zh)}</div><div class="de">${esc(f.facts.de)}</div></div>` : ''}
+      ${f.kind === 'river' ? riverFlowBlock(f.id.slice(6)) : ''}
+      ${f.facts ? `<div class="card-facts"><div data-say="zh">${esc(f.facts.zh)}</div><div class="de" data-say="de">${esc(f.facts.de)}</div></div>` : ''}
       <div class="row">
         <button class="btn" data-act="read">🔊 ${lang === 'zh' ? '朗读' : 'Vorlesen'}</button>
         ${f.kind === 'poi' || f.kind === 'city' || f.kind === 'peak'
@@ -174,9 +180,33 @@ async function boot() {
     card.querySelectorAll<HTMLButtonElement>('[data-tale]').forEach((b) => {
       b.onclick = () => { stopSpeaking(); openTale(TALES.find((t) => t.id === b.dataset.tale)!, lang); };
     });
+    const leafBtn = card.querySelector<HTMLButtonElement>('[data-act=leaf]');
+    if (leafBtn) leafBtn.onclick = () => {
+      const id = f.id.slice(6);
+      closeCard(); map.select(null);
+      const names = (r: string) => map.features.get('river:' + r)?.name.zh ?? r;
+      speak(`小叶子船放进${names(id)}啦，看它漂到哪里！`, 'zh', 3);
+      map.leafBoat(id, (r) => { if (r !== id) { toast(`🍃 漂进了${names(r)}！`); speak(`漂进了${names(r)}！`, 'zh', 2); } }, () => {
+        const sea = seaOf(id);
+        const msg = sea ? `🌊 小叶子船漂进了${sea.zh}！` : '🍃 小叶子船漂到了河的尽头！';
+        toast(msg); speak(msg.slice(2), 'zh', 3);
+      });
+    };
+    // Read the whole card aloud (names, facts, crest story, river path, status…).
     card.querySelector<HTMLButtonElement>('[data-act=read]')!.onclick = () => {
-      const t = f.facts ? f.facts[lang] : '';
-      speak(`${f.name[lang]}。${t}`, lang, 5);
+      const parts = [...card.querySelectorAll<HTMLElement>(lang === 'zh' ? '[data-say=zh]' : '[data-say=de]')].map((e) => e.textContent!.trim()).filter(Boolean);
+      const text = parts.join('。');
+      speak(text, lang, Math.max(3, text.length / (lang === 'zh' ? 4.2 : 14)));
+    };
+    // Tap any piece of text: it is read on its own (哪里不懂点哪里).
+    card.onclick = (e) => {
+      const el = (e.target as HTMLElement).closest<HTMLElement>('[data-say]');
+      if (!el || (e.target as HTMLElement).closest('button, input')) return;
+      const t = el.textContent!.trim();
+      if (!t) return;
+      const l = el.dataset.say === 'de' ? 'de' : 'zh';
+      speak(t, l, Math.max(2, t.length / (l === 'zh' ? 4.2 : 14)));
+      el.classList.add('saying'); setTimeout(() => el.classList.remove('saying'), 1500);
     };
     const visitBtn = card.querySelector<HTMLButtonElement>('[data-act=visit]');
     if (visitBtn) visitBtn.onclick = async () => {
@@ -233,11 +263,11 @@ async function boot() {
     const status = rec.litAt ? '✨ 已点亮' : rec.passedAt ? '经过了，答对小问题就能点亮' : '还没经过这个州';
     return `
       <div class="crest-box">
-        ${crestSvg(s, state, 74)}
-        <div><b>州徽 · Wappen</b><p>${esc(s.crest.story.zh)}</p><p style="opacity:.65;font-size:13px">${esc(s.crest.story.de)}</p></div>
+        <div class="crest-wrap">${crestSvg(s, 'lit', 74)}${rec.litAt ? '<i class="crest-ok">✨</i>' : '<i class="crest-lock" title="还没点亮">🔒</i>'}</div>
+        <div><b><span data-say="zh">州徽</span> · <span data-say="de">Wappen</span></b><p data-say="zh">${esc(s.crest.story.zh)}</p><p style="opacity:.65;font-size:13px" data-say="de">${esc(s.crest.story.de)}</p></div>
       </div>
       <div class="quiz" id="crest-quiz" data-state="${s.id}">
-        <div class="quiz-msg">${status}</div>
+        <div class="quiz-msg" data-say="zh">${status}</div>
         ${rec.litAt ? '' : `<div class="quiz-q">哪一个是${esc(s.name.zh)}的州徽？<br><small style="opacity:.6">Welches ist das Wappen von ${esc(s.name.de)}?</small></div><div class="quiz-opts"></div>`}
       </div>`;
   }
@@ -280,7 +310,7 @@ async function boot() {
       <div class="crest-grid">${STATES.map((s) => {
         const r = crests[s.id] ?? {};
         const state = r.litAt ? 'lit' : r.passedAt ? 'passed' : 'off';
-        return `<button class="crest-cell" data-id="${s.id}">${crestSvg(s, state, 74)}<b>${esc(s.name.zh)}</b><small>${esc(s.name.de)}</small>
+        return `<button class="crest-cell" data-id="${s.id}"><div class="crest-wrap">${crestSvg(s, state, 74)}${state === 'lit' ? '' : '<i class="crest-lock">🔒</i>'}</div><b>${esc(s.name.zh)}</b><small>${esc(s.name.de)}</small>
           <span class="st ${state === 'lit' ? 'lit' : ''}">${state === 'lit' ? '已点亮' : state === 'passed' ? '经过了' : '未经过'}</span></button>`;
       }).join('')}</div></div>`;
     m.querySelector<HTMLButtonElement>('.card-close')!.onclick = () => { m.hidden = true; };
@@ -327,6 +357,16 @@ function renderPages(got: number[]) {
 }
 
 let toastTimer = 0;
+function riverFlowBlock(id: string) {
+  const chain = downstream(id);
+  const sea = seaOf(id);
+  const name = (r: string) => (window as unknown as { __map: MapView }).__map.features.get('river:' + r)?.name.zh ?? r;
+  const story = RIVER_FLOW[id]?.story;
+  return `<div class="flow-line" data-say="zh">💧 ${chain.map(name).join(' → ')}${sea ? ` → 🌊 ${sea.zh}` : ''}</div>
+    ${story ? `<div class="card-facts"><div data-say="zh">${story.zh}</div><div class="de" data-say="de">${story.de}</div></div>` : ''}
+    <button class="btn leaf-btn" data-act="leaf">🍃 放一只小叶子船，看它漂到哪里</button>`;
+}
+
 function toast(text: string) {
   const t = $('toast');
   t.textContent = text;

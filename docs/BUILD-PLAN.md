@@ -71,9 +71,9 @@
 
 ## M3 · 自然的声音
 
-> 按 ARCHITECTURE.md 第 8.5 节：服务器加 `voice/provider.ts`（`TtsProvider`、`SttProvider` 接口）和 `voice/elevenlabs.ts`。`POST /api/tts {text, lang}` 返回 MP3（按 text+voice 的 sha256 缓存在 `${DATA_DIR}/tts/`），`POST /api/stt` 接收 `audio/webm` 或 `audio/mp4`，返回文字。前端 `src/story/speech.ts` 改为：本地 Cache Storage 里的 MP3 → `/api/tts` → Web Speech 备用；一句一段音频，`ended` 事件推进下一句（StoryPlayer 不用改）。“我自己问”改为按住录音（MediaRecorder），松开上传转文字再问。写 `scripts/build-audio.mjs`：为所有章节旁白、题目和讲解预生成 MP3 到 `public/audio/<hash>.mp3`，并生成清单 `public/audio/manifest.json`。
+> 按 ARCHITECTURE.md 第 8.5 节：服务器加 `voice/provider.ts`（`TtsProvider`、`SttProvider` 接口）和 `voice/elevenlabs.ts`。`POST /api/tts {text, lang}` 返回 MP3（按 text+voice 的 sha256 缓存在 `${DATA_DIR}/tts/`），`POST /api/stt` 接收 `audio/webm` 或 `audio/mp4`，返回文字。前端 `src/story/speech.ts` 改为：本地 Cache Storage 里的 MP3 → `/api/tts` → Web Speech 备用；一句一段音频，`ended` 事件推进下一句（StoryPlayer 不用改）。“我自己问”改为按住录音（MediaRecorder），松开上传转文字再问。**同时删掉所有卡片上的“写下一个问题”打字框**（`main.ts` 的 `.qadd`、笔记页），换成大的 🎤 按住说话按钮；原声和转写都存进 `qa`，打字只留给家长（小的 ⌨️ 按钮）。写 `scripts/build-audio.mjs`：为所有章节旁白、题目和讲解预生成 MP3 到 `public/audio/<hash>.mp3`，并生成清单 `public/audio/manifest.json`。
 
-验收：播放第①章，声音自然连贯；按住说“布谷鸟钟是什么”能得到回答。
+验收：播放第①章，声音自然连贯；按住说“布谷鸟钟是什么”能得到回答；任何卡片上都不再需要打字才能提问。
 
 需要你做：注册 ElevenLabs，选一个小扫的声音（中文和德文都能说的 multilingual 声音），`fly secrets set ELEVENLABS_API_KEY=... ELEVENLABS_VOICE_ID=...`。
 

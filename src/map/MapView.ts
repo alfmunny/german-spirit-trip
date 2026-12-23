@@ -4,10 +4,11 @@ import mapData from '../data/map.json';
 import { CITIES, MOUNTAINS, POIS, RIVER_INFO, STATES } from '../content/geo';
 import type { Bi, LonLat } from '../content/types';
 import { project, projectLine, WORLD_H, WORLD_W } from './projection';
+import { RIVER_FLOW, downstream } from '../content/rivers';
 
 // ---------- feature registry ----------
 
-export type Kind = 'state' | 'river' | 'mountain' | 'peak' | 'city' | 'poi';
+export type Kind = 'state' | 'river' | 'mountain' | 'peak' | 'city' | 'poi' | 'confluence';
 export interface MapFeature {
   id: string;            // 'river:donau'
   kind: Kind;
@@ -76,6 +77,10 @@ export class MapView {
   private layers: Record<string, Container> = {};
   private stateGfx = new Map<string, Graphics>();
   private riverGfx!: Graphics;
+  private flowGfx!: Graphics;
+  private flowLines: { river: string; pts: number[]; cum: number[]; len: number; major: boolean }[] = [];
+  private flowPhase = 0; private flowAcc = 0;
+  flowOn = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   private litGfx!: Graphics;
   private routeGfx!: Graphics;
   private pointNodes = new Map<string, Container>();
@@ -215,6 +220,103 @@ export class MapView {
       const i = Math.floor(L.length / 4) * 2;
       const major = ['rhein', 'donau', 'elbe', 'weser', 'main'].includes(r.id);
       this.addLabel(f.id, r.name, L[i], L[i + 1], { fontSize: major ? 13 : 11, fill: 0x2a6fa8, fontStyle: 'italic' }, major ? 1.2 : 2.2, undefined, 0, -34);
+      // Orient every segment towards the mouth so the flow runs the true way.
+      const flow = RIVER_FLOW[r.id];
+      if (flow) {
+        const [mx, my] = project(flow.mouth);
+        for (const l of lines) {
+          const n = l.length;
+          const dStart = Math.hypot(l[0] - mx, l[1] - my), dEnd = Math.hypot(l[n - 2] - mx, l[n - 1] - my);
+          const pts = dStart < dEnd ? reversePts(l) : l;
+          const cum = [0];
+          for (let k = 2; k < pts.length; k += 2) cum.push(cum[cum.length - 1] + Math.hypot(pts[k] - pts[k - 2], pts[k + 1] - pts[k - 1]));
+          if (cum[cum.length - 1] > 4) this.flowLines.push({ river: r.id, pts, cum, len: cum[cum.length - 1], major: ['rhein', 'donau', 'elbe', 'weser', 'main', 'oder', 'mosel', 'inn'].includes(r.id) });
+        }
+      }
+    }
+    this.flowGfx = this.layers.water.addChild(new Graphics());
+    // Confluence markers: tap one to hear who flows into whom.
+    for (const [id, fl] of Object.entries(RIVER_FLOW)) {
+      if (!fl.into || !fl.at) continue;
+      const a = MAP.rivers.find((r) => r.id === id), b = MAP.rivers.find((r) => r.id === fl.into);
+      if (!a || !b) continue;
+      const [x, y] = project(fl.at);
+      const f: MapFeature = { id: 'confluence:' + id, kind: 'confluence', name: { zh: `${a.name.zh} → ${b.name.zh}`, de: `${a.name.de} → ${b.name.de}` }, facts: fl.story, icon: '💧', at: [x, y] };
+      this.features.set(f.id, f);
+      this.addPoint(f, 18);
+    }
+  }
+
+  /** Leaf-boat game: a 🍃 floats down a river and every river after it to the sea. */
+  private leafStop: (() => void) | null = null;
+  stopLeaf() { this.leafStop?.(); }
+  leafBoat(riverId: string, onStep: (river: string) => void, onDone: () => void) {
+    this.stopLeaf();
+    const chain = downstream(riverId);
+    const path: number[] = [];
+    let from: [number, number] | null = null;
+    const steps: { river: string; at: number }[] = [];
+    for (const id of chain) {
+      const lines = this.flowLines.filter((l) => l.river === id);
+      if (!lines.length) break;
+      // Longest oriented segment, entered at the point nearest the confluence.
+      const L = lines.reduce((a, b) => (b.len > a.len ? b : a));
+      let k0 = 0;
+      if (from) { let best = Infinity; for (let k = 0; k < L.pts.length; k += 2) { const d = Math.hypot(L.pts[k] - from[0], L.pts[k + 1] - from[1]); if (d < best) { best = d; k0 = k; } } }
+      steps.push({ river: id, at: path.length });
+      for (let k = k0; k < L.pts.length; k++) path.push(L.pts[k]);
+      const fl = RIVER_FLOW[id];
+      from = fl?.into && fl.at ? project(fl.at) : null;
+    }
+    if (path.length < 4) { onDone(); return; }
+    const leaf = this.layers.fx.addChild(new Text({ text: '🍃', style: { fontSize: 64, fontFamily: FONT }, resolution: 2 }));
+    leaf.anchor.set(0.5);
+    const total = polylineLength(path);
+    const dur = Math.min(40, 8 + total / 60);   // seconds
+    let t = 0, stepIdx = -1;
+    const run = (tk: { deltaMS: number }) => {
+      t += tk.deltaMS / 1000 / dur;
+      const [x, y] = pointAt(path, Math.min(1, t));
+      leaf.position.set(x, y);
+      leaf.scale.set(0.5 / this.viewport.scale.x * 1.2);
+      leaf.rotation = Math.sin(t * 40) * 0.3;
+      const vp = this.viewport; const c = vp.center;
+      vp.moveCenter(c.x + (x - c.x) * 0.05, c.y + (y - c.y) * 0.05);
+      // which river are we on?
+      const idx = Math.floor(Math.min(1, t) * (path.length / 2)) * 2;
+      let si = 0; for (let j = 0; j < steps.length; j++) if (steps[j].at <= idx) si = j;
+      if (si !== stepIdx) { stepIdx = si; onStep(steps[si].river); }
+      if (t >= 1) { this.app.ticker.remove(run); this.leafStop = null; setTimeout(() => leaf.destroy(), 1500); onDone(); }
+    };
+    this.flyTo(path[0], path[1], 2.2, 900);
+    const timer = setTimeout(() => this.app.ticker.add(run), 900);
+    this.leafStop = () => { clearTimeout(timer); this.app.ticker.remove(run); leaf.destroy(); this.leafStop = null; };
+  }
+
+  /** Moving water dots along every river, source → mouth. Off with reduced motion. */
+  private drawFlow(dt: number) {
+    if (!this.flowGfx) return;
+    this.flowAcc += dt;
+    if (this.flowAcc < 33) return;      // ~30 fps is plenty
+    const step = this.flowAcc; this.flowAcc = 0;
+    const g = this.flowGfx;
+    g.clear();
+    if (!this.flowOn) return;
+    const s = this.viewport.scale.x;
+    const spacing = Math.max(18, 46 / s);
+    this.flowPhase = (this.flowPhase + step * 0.022 / Math.max(0.6, s)) % spacing;
+    const vb = this.viewport.getVisibleBounds();
+    for (const fl of this.flowLines) {
+      const r = (fl.major ? 1.6 : 1.1) * Math.max(1, 1.4 / s);
+      let k = 1;
+      for (let d = this.flowPhase; d < fl.len; d += spacing) {
+        while (k < fl.cum.length - 1 && fl.cum[k] < d) k++;
+        const t = (d - fl.cum[k - 1]) / Math.max(1e-6, fl.cum[k] - fl.cum[k - 1]);
+        const x = fl.pts[(k - 1) * 2] + (fl.pts[k * 2] - fl.pts[(k - 1) * 2]) * t;
+        const y = fl.pts[(k - 1) * 2 + 1] + (fl.pts[k * 2 + 1] - fl.pts[(k - 1) * 2 + 1]) * t;
+        if (x < vb.x || y < vb.y || x > vb.x + vb.width || y > vb.y + vb.height) continue;
+        g.circle(x, y, r).fill({ color: 0xffffff, alpha: 0.85 });
+      }
     }
   }
 
@@ -326,7 +428,9 @@ export class MapView {
     for (const [id, node] of this.pointNodes) {
       const f = this.features.get(id)!;
       node.scale.set(k);
-      if (f.kind === 'poi' || f.kind === 'peak') {
+      if (f.kind === 'confluence') {
+        node.visible = this.lit.has(id) || this.selected === id || z >= 1.6;
+      } else if (f.kind === 'poi' || f.kind === 'peak') {
         const show = this.lit.has(id) || this.visited.has(id) || this.selected === id || z >= (f.kind === 'peak' ? 1.8 : this.tales.has(id) ? 1.0 : 1.5);
         node.visible = show;
         this.stylePoint(id, node);
@@ -399,7 +503,11 @@ export class MapView {
     }
     if (this.selected) {
       const f = this.features.get(this.selected);
-      if (f?.kind === 'river') for (const l of f.lines!) g.poly(l, false).stroke({ width: Math.max(6, 8 / s), color: COLORS.gold, alpha: 0.8, cap: 'round' });
+      if (f?.kind === 'river') {
+        const down = downstream(f.id.slice(6)).slice(1);
+        for (const d of down) for (const l of this.features.get('river:' + d)?.lines ?? []) g.poly(l, false).stroke({ width: Math.max(4, 6 / s), color: COLORS.gold, alpha: 0.4, cap: 'round' });
+        for (const l of f.lines!) g.poly(l, false).stroke({ width: Math.max(6, 8 / s), color: COLORS.gold, alpha: 0.8, cap: 'round' });
+      }
       if (f?.kind === 'mountain') g.poly(f.lines![0], false).stroke({ width: 44, color: COLORS.gold, alpha: 0.45, cap: 'round', join: 'round' });
     }
   }
@@ -485,6 +593,7 @@ export class MapView {
   // ---------- animation ----------
 
   private tick(dt: number) {
+    this.drawFlow(dt);
     for (const p of this.pulses) {
       p.t += dt / 1000;
       const k = p.t / 1.4;
@@ -516,6 +625,12 @@ export class MapView {
 }
 
 // ---------- geometry helpers ----------
+
+function reversePts(l: number[]): number[] {
+  const o: number[] = [];
+  for (let i = l.length - 2; i >= 0; i -= 2) o.push(l[i], l[i + 1]);
+  return o;
+}
 
 function centroid(r: number[]): [number, number] {
   let a = 0, cx = 0, cy = 0;
