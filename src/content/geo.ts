@@ -108,6 +108,13 @@ export const POIS: Poi[] = [
   p('holstentor', '🏰', '荷尔斯滕门', 'Holstentor', 10.680, 53.866, false, '吕贝克的老城门，两座圆塔像一对胖胖的兄弟。', 'Das alte Stadttor von Lübeck mit zwei dicken Türmen.'),
   p('schillers-wohnhaus', '🖋️', '席勒故居', 'Schillers Wohnhaus', 11.326, 50.979, false, '大诗人席勒住过的黄色房子，他在这里写了《威廉·退尔》。', 'Im gelben Haus schrieb Schiller den „Wilhelm Tell“.'),
   p('veste-coburg', '🏰', '科堡城堡', 'Veste Coburg', 10.99, 50.27, true, '德国最大的城堡之一。', 'Eine der größten Burgen Deutschlands.'),
+  // Treasure-hunt clue spots (2026-12-23), see src/content/quests.ts.
+  p('fernsehturm-stuttgart', '📡', '斯图加特电视塔', 'Fernsehturm Stuttgart', 9.1903, 48.7557, true, '世界上第一座水泥电视塔，1956 年建成，像一根插在山上的大针。', 'Der erste Fernsehturm aus Beton der Welt, gebaut 1956.'),
+  p('mercedes-stern-hbf', '⭐', '火车站塔上的奔驰星', 'Mercedes-Stern am Hauptbahnhof', 9.1817, 48.7840, true, '火车站塔顶有一颗会转的大星星，那是奔驰汽车的标志。', 'Oben auf dem Bahnhofsturm dreht sich ein großer Mercedes-Stern.'),
+  p('dortmunder-u', '🅤', '多特蒙德 U 塔', 'Dortmunder U', 7.4573, 51.5157, true, '以前是啤酒厂，楼顶有一个会发光的大字母 U。', 'Früher eine Brauerei. Oben leuchtet ein großes U.'),
+  p('neues-rathaus-hannover', '🏛️', '汉诺威新市政厅', 'Neues Rathaus Hannover', 9.7350, 52.3667, true, '大厅里有四个汉诺威城市模型，能看到城市被炸毁又重新盖起来。还有一部弯着走的电梯。', 'In der Halle stehen vier Stadtmodelle von Hannover. Der Aufzug fährt schräg.'),
+  p('eulenspiegel-brunnen', '🦉', '蒂尔·欧伦施皮格尔喷泉', 'Eulenspiegelbrunnen', 10.5194, 52.2647, true, '爱恶作剧的蒂尔，手里拿着猫头鹰和镜子，旁边还有两只小猴子。', 'Till Eulenspiegel mit Eule und Spiegel, daneben zwei Affen.'),
+  p('goethes-gartenhaus', '🏡', '歌德花园小屋', 'Goethes Gartenhaus', 11.3361, 50.9757, true, '伊尔姆河边草地上的白色小房子，歌德年轻时在这里写诗、种花。', 'Ein kleines weißes Haus im Park an der Ilm. Hier schrieb der junge Goethe.'),
   // Explore layer (2026-12-23): fun places to tap and discover, not necessarily on the driving plan.
   p('kraemerbruecke', '🌉', '克雷默桥', 'Krämerbrücke', 11.0315, 50.9790, true, '桥上盖满了小房子，人们住在桥上，桥下是河。', 'Auf der Brücke stehen Häuser. Unten fließt der Fluss.'),
   p('erfurter-dom', '⛪', '埃尔福特大教堂', 'Erfurter Dom', 11.0233, 50.9757, true, '山坡上的大教堂，有一口叫“荣耀玛丽亚”的大钟。年轻的路德在这里成为修士。', 'Der Dom auf dem Hügel mit der großen Glocke „Gloriosa“. Hier wurde der junge Luther Priester.'),

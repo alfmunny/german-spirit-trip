@@ -15,6 +15,7 @@
 | M3 | 自然语音：`/api/tts`、`/api/stt`、按住说话、旁白改用 ElevenLabs | 1.5 小时 | 尽量 |
 | M4 | 本地数据层 + 同步（outbox、push/pull）+ 照片上传 | 2 小时 | 否，路上做 |
 | M2.5 | 旅行计划页（按天点亮星星）+ 收集册 + 成就 | 1.5 小时 | 尽量 |
+| M2.6 | 拍照寻宝：线索卡、拍照、AI 认地点、家长放行、书页飞回 | 1.5 小时 | 尽量（第一页在 12/25；没 AI 时先用家长放行） |
 | M5 | 第②–⑤章路线和旁白 + 87 道题的答题流程 + 主题页 | 2–3 小时 | 否，可以每天做下一章 |
 | M6 | 每日日记（AI 生成）+ 日记页 + 导出 | 1.5 小时 | 否 |
 | M7 | 离线语音包、州徽真图、设置页、打磨 | 随时 | 否 |
@@ -47,6 +48,12 @@
 ## M2.5 · 旅行计划、收集册、成就
 
 > 按 ARCHITECTURE.md 第 1.6 节：新建 `src/content/trip.ts`（12/24–1/4 每天一条，先用 docs 里的草稿行程，标明可改）、`src/content/achievements.ts`（先做 10–15 个成就，声明式规则）、`src/game/progress.ts`（从本地数据计算每天的星星、书页、州徽、收集进度和成就，解锁时写 `day_progress` / `achievements` 并播放庆祝动画和语音）。UI：`src/ui/plan.ts` 旅行计划页（一天一格，今天高亮，点一天地图飞到当天路线，点“我们到了”）、`src/ui/collection.ts` 收集册（书页、州徽、河流山脉图鉴、景点、问答知识卡，每项显示 x/总数）、`src/ui/achievements.ts`。底部导航加“计划”“收集”。不出现按答对答错算的分数。
+
+## M2.6 · 拍照寻宝（主线核心）
+
+> 按 ARCHITECTURE.md 第 1.7 节和 `src/content/quests.ts` 做拍照寻宝。前端：`src/ui/quest.ts` 线索卡（大图标 + 小扫念线索，点任何字都能问小扫）、拍照按钮（`<input type=file accept=image/* capture=environment>`）、博物馆提醒“不开闪光灯”、找到后的点亮和书页飞回动画、家长放行（长按 3 秒 + 4 位家长密码）。照片先进 IndexedDB 和 outbox，再调 `/api/quest/check`。服务器：`server/routes/quest.ts`，用 sharp 把照片缩到长边 1024 再发给 Claude（`claude-opus-5-6`，effort `low`，structured output `{verdict: 'yes'|'no'|'unsure', hint_zh, hint_de}`，开 server-side fallbacks，处理 `refusal` 当作 unsure），提示词只问“照片里是不是 lookFor 描述的地方或物品”，不描述人。写 `clue_finds` 表。`src/game/progress.ts` 里按 `PAGE_NEEDS` 判断书页是否找回。加 vitest：没信号时排队、家长放行、unsure 时给提示不扣任何东西。
+
+**需要你做**：出发前把每条 `checkOpen` 的开放时间在官网上核对一遍；想换线索就直接改 `quests.ts`。
 
 ## M3 · 自然的声音
 

@@ -132,6 +132,24 @@ CREATE TABLE IF NOT EXISTS pages (
 );
 
 -- Main line: one row per trip day once its star is lit.
+-- Photo treasure hunt: one row per clue a child has found (see src/content/quests.ts).
+CREATE TABLE IF NOT EXISTS clue_finds (
+  id          TEXT PRIMARY KEY,     -- 'clue:<child_id>:<clue_id>'
+  child_id    TEXT REFERENCES children(id),
+  device_id   TEXT,
+  clue_id     TEXT NOT NULL,        -- content id, e.g. 'clue:ch1:tower'
+  chapter     INTEGER NOT NULL,
+  photo_id    TEXT REFERENCES photos(id),
+  method      TEXT NOT NULL CHECK (method IN ('ai','parent','pending')),  -- pending = taken offline, AI check later
+  verdict     TEXT CHECK (verdict IN ('yes','no','unsure')),
+  found_at    INTEGER NOT NULL,
+  created_at  INTEGER NOT NULL,
+  updated_at  INTEGER NOT NULL,
+  deleted_at  INTEGER,
+  server_seq  INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS clue_finds_child ON clue_finds(child_id, chapter);
+
 CREATE TABLE IF NOT EXISTS day_progress (
   id          TEXT PRIMARY KEY,     -- 'day:<child_id>:<YYYY-MM-DD>'
   child_id    TEXT REFERENCES children(id),
