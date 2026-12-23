@@ -35,7 +35,60 @@ function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) 
 }
 
 export const kvGet = <T>(key: string) => tx<T | undefined>('kv', 'readonly', (s) => s.get(key));
-export const kvSet = (key: string, v: unknown) => tx('kv', 'readwrite', (s) => s.put(v, key));
+const rawSet = (key: string, v: unknown) => tx('kv', 'readwrite', (s) => s.put(v, key));
+
+// ---- parent rollback (2026-12-23, family wish: kids tap everything) ----
+// Progress keys are snapshotted before every change, so a parent can undo step by step
+// or go back to how a day started. Photos, recordings, drawings and notes are separate
+// and are never touched by a rollback.
+export const PROGRESS_KEYS = ['pages', 'pagePass', 'clueFinds', 'dayPass', 'moments', 'crests', 'visits', 'broomCue'] as const;
+const LABEL: Record<string, string> = {
+  pages: '书页', pagePass: '家长放行书页', clueFinds: '线索', dayPass: '家长放行一天', moments: '和朋友任务',
+  crests: '州徽', visits: '打卡', broomCue: '小扫的位置',
+};
+export interface HistoryStep { at: number; key: string; label: string; before: unknown }
+export type Snapshot = Record<string, unknown>;
+const berlinDay = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+
+export async function kvSet(key: string, v: unknown, opts?: { noHistory?: boolean }) {
+  if (!opts?.noHistory && (PROGRESS_KEYS as readonly string[]).includes(key)) {
+    const before = await kvGet(key);
+    if (JSON.stringify(before) !== JSON.stringify(v)) {
+      const h = (await kvGet<HistoryStep[]>('history')) ?? [];
+      h.push({ at: Date.now(), key, label: LABEL[key] ?? key, before: before ?? null });
+      await rawSet('history', h.slice(-80));
+    }
+  }
+  return rawSet(key, v);
+}
+export async function snapshot(): Promise<Snapshot> {
+  const o: Snapshot = {};
+  for (const k of PROGRESS_KEYS) o[k] = (await kvGet(k)) ?? null;
+  return o;
+}
+/** Remember how each day started (first launch of the day). */
+export async function saveDaySnapshot() {
+  const snaps = (await kvGet<Record<string, Snapshot>>('daySnaps')) ?? {};
+  const d = berlinDay();
+  if (!snaps[d]) { snaps[d] = await snapshot(); await rawSet('daySnaps', snaps); }
+}
+export const getHistory = async () => (await kvGet<HistoryStep[]>('history')) ?? [];
+export const getDaySnaps = async () => (await kvGet<Record<string, Snapshot>>('daySnaps')) ?? {};
+/** Undo the newest steps down to and including index `i` of the history. */
+export async function undoTo(i: number) {
+  const h = await getHistory();
+  for (let j = h.length - 1; j >= i; j--) await rawSet(h[j].key, h[j].before);
+  await rawSet('history', h.slice(0, i));
+}
+export async function restoreSnapshot(snap: Snapshot) {
+  const cur = await snapshot();
+  const h = await getHistory();
+  for (const k of PROGRESS_KEYS) {
+    if (JSON.stringify(cur[k]) !== JSON.stringify(snap[k])) h.push({ at: Date.now(), key: k, label: LABEL[k] + '（回到某天）', before: cur[k] });
+    await rawSet(k, snap[k]);
+  }
+  await rawSet('history', h.slice(-80));
+}
 
 export async function addPhoto(featureId: string, file: Blob): Promise<void> {
   const blob = await shrink(file, 1600);

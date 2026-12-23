@@ -138,9 +138,12 @@ function alertSoft(t: string) {
   setTimeout(() => { el.hidden = true; }, 2200);
 }
 /** Long press (≥ 1.2 s) on an element runs `fn`. A short tap does nothing. */
-function onLongPress(el: HTMLElement, fn: () => void) {
+export function onLongPress(el: HTMLElement, fn: () => void) {
   let t: number | undefined;
-  const start = () => { el.classList.add('pressing'); t = window.setTimeout(() => { el.classList.remove('pressing'); fn(); }, 1200); };
+  let fired = false;
+  const start = () => { fired = false; el.classList.add('pressing'); t = window.setTimeout(() => { el.classList.remove('pressing'); fired = true; fn(); }, 1200); };
+  // The click that ends a long press must not also run the button's normal tap action.
+  el.addEventListener('click', (e) => { if (fired) { fired = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   const end = () => { el.classList.remove('pressing'); clearTimeout(t); };
   el.addEventListener('pointerdown', start);
   ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => el.addEventListener(ev, end));

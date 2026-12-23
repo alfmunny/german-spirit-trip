@@ -1,0 +1,102 @@
+// Parent page (2026-12-23, family wish): the kids will tap everything, so a parent can
+// put the broom at any stop, replay any chapter without changing progress, undo the
+// latest taps one by one, or go back to how a day started. Behind the parent code.
+// Rollbacks only touch progress (store.PROGRESS_KEYS); photos, recordings, drawings and
+// notes are never deleted.
+import * as store from '../store';
+import { LEGS } from '../content/legs';
+import { PAGES } from '../content/quests';
+import { speak, stopSpeaking } from '../story/speech';
+import { parentOk } from './extras';
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+const modal = () => document.getElementById('modal')!;
+const hm = (t: number) => new Date(t).toLocaleString('zh-CN', { timeZone: 'Europe/Berlin', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+export interface ParentCtx {
+  cue: () => number;                     // current broom cue (-1 = start)
+  placeAt: (i: number) => void;          // move broom without playing
+  replay: (chapter: number) => void;     // play a chapter again, progress unchanged
+  refresh: () => Promise<void>;          // re-read progress after a rollback
+}
+
+export async function openParent(ctx: ParentCtx) {
+  if (!(await parentOk())) return;
+  render(ctx);
+}
+
+async function render(ctx: ParentCtx) {
+  const m = modal();
+  m.hidden = false;
+  const leg = LEGS[0];
+  const hist = await store.getHistory();
+  const snaps = await store.getDaySnaps();
+  const cur = ctx.cue();
+  const stops = [
+    { i: -1, t: `🏠 出发点：${leg.title.zh.split('：')[1]?.split('→')[0]?.trim() ?? '起点'}` },
+    ...leg.cues.map((c, i) => ({ i, t: `${i + 1}. ${c.text.zh.slice(0, 22)}${c.text.zh.length > 22 ? '…' : ''}` })),
+    { i: leg.cues.length, t: `🏁 终点：${leg.title.zh.split('→')[1]?.trim() ?? '终点'}` },
+  ];
+  m.innerHTML = `<div class="sheet parent-sheet">
+    <button class="card-close" aria-label="关闭">✕</button>
+    <h2>👪 家长 · Eltern</h2>
+    <div class="sub">这里的操作只改进度。照片、录音、画和笔记永远不会被删。</div>
+
+    <h3>🧹 把小扫放到……</h3>
+    <div class="p-list">${stops.map((s) => `<button class="p-row ${s.i === cur ? 'here' : ''}" data-place="${s.i}">${esc(s.t)}${s.i === cur ? ' <em>现在在这里</em>' : ''}</button>`).join('')}</div>
+
+    <h3>🔁 重播一章（不改变进度）</h3>
+    <div class="p-chips">${Object.entries(PAGES).map(([ch, p]) => {
+      const has = LEGS.some((l) => l.chapter === Number(ch));
+      return `<button class="p-chip" data-replay="${ch}" ${has ? '' : 'disabled'}>第${ch}章 ${esc(p.zh)}${has ? '' : '（旅行时加）'}</button>`;
+    }).join('')}</div>
+
+    <h3>↩️ 撤销最近的操作</h3>
+    ${hist.length ? `<div class="p-list">${hist.slice().reverse().slice(0, 25).map((h, k) => {
+      const idx = hist.length - 1 - k;
+      return `<button class="p-row" data-undo="${idx}"><b>${hm(h.at)}</b> ${esc(h.label)} <em>撤销到这一步之前</em></button>`;
+    }).join('')}</div>` : '<div class="sub">还没有操作记录。</div>'}
+
+    <h3>📅 回到某一天开始时的样子</h3>
+    ${Object.keys(snaps).length ? `<div class="p-chips">${Object.keys(snaps).sort().reverse().map((d) => `<button class="p-chip" data-day="${d}">${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))} 早上</button>`).join('')}</div>` : '<div class="sub">每天第一次打开时自动记一份。</div>'}
+  </div>`;
+  const close = () => { m.hidden = true; stopSpeaking(); };
+  m.querySelector<HTMLButtonElement>('.card-close')!.onclick = close;
+  m.onclick = (e) => { if (e.target === m) close(); };
+  m.querySelectorAll<HTMLButtonElement>('[data-place]').forEach((b) => b.onclick = async () => {
+    const i = Number(b.dataset.place);
+    ctx.placeAt(i);
+    await store.kvSet('broomCue', i);
+    close();
+  });
+  m.querySelectorAll<HTMLButtonElement>('[data-replay]').forEach((b) => b.onclick = () => { close(); ctx.replay(Number(b.dataset.replay)); });
+  m.querySelectorAll<HTMLButtonElement>('[data-undo]').forEach((b) => b.onclick = async () => {
+    await store.undoTo(Number(b.dataset.undo));
+    await ctx.refresh();
+    render(ctx);
+  });
+  m.querySelectorAll<HTMLButtonElement>('[data-day]').forEach((b) => b.onclick = async () => {
+    const snap = (await store.getDaySnaps())[b.dataset.day!];
+    if (!snap) return;
+    await store.restoreSnapshot(snap);
+    await ctx.refresh();
+    render(ctx);
+  });
+}
+
+/** "要出发去下一站吗？" with pictures, so a stray tap doesn't start a leg. */
+export function confirmDepart(fromName: string, toName: string, toDe: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const layer = document.createElement('div');
+    layer.className = 'pin-layer';
+    layer.innerHTML = `<div class="depart">
+      <div class="depart-pics">🏠 <span>🧹💨</span> 🏙️</div>
+      <b>要出发去${esc(toName)}吗？</b><small>Fahren wir los nach ${esc(toDe)}?</small>
+      <div class="depart-btns"><button class="btn go">✅ 出发！</button><button class="btn no">✋ 还不要</button></div></div>`;
+    document.body.appendChild(layer);
+    speak(`要从${fromName}出发，去${toName}吗？`, 'zh', 3);
+    const done = (v: boolean) => { stopSpeaking(); layer.remove(); resolve(v); };
+    layer.querySelector<HTMLButtonElement>('.go')!.onclick = () => done(true);
+    layer.querySelector<HTMLButtonElement>('.no')!.onclick = () => done(false);
+  });
+}

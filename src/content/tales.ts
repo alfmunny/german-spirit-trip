@@ -215,5 +215,8 @@ export const TALES: Tale[] = [
   },
 ];
 
+import { LEGENDS } from './legends';
+TALES.push(...LEGENDS);
+
 export const talesFor = (placeId: string) => TALES.filter((t) => t.places.includes(placeId));
 export const taleById = (id: string) => TALES.find((t) => t.id === id);

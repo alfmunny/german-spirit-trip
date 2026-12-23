@@ -10,6 +10,9 @@ import * as store from './store';
 import { openCharacters, openPlan, pagesFromClues } from './ui/extras';
 import { TALES, talesFor } from './content/tales';
 import { openTale } from './ui/talePlayer';
+import { openParent, confirmDepart } from './ui/parent';
+import { onLongPress } from './ui/extras';
+import { playIntro, introSeen } from './ui/intro';
 
 type Lang = 'zh' | 'de';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -35,6 +38,7 @@ async function boot() {
   map.build();
   (window as unknown as { __map: MapView }).__map = map;
 
+  await store.saveDaySnapshot();
   map.visited = new Set(Object.keys(await store.getVisits()));
   map.withPhotos = await store.allPhotoFeatureIds();
   crests = await store.getCrests();
@@ -46,16 +50,23 @@ async function boot() {
 
   // ---- story player ----
   const leg = LEGS[0];
+  let replaying = false;   // parent replay: progress stays as it is
   const player = new StoryPlayer(map, leg, {
+    onHold: () => openParentPage(),
     onCue: (i) => {
       showSubtitle(leg.cues[i].text);
-      for (const id of leg.cues[i].highlight) if (id.startsWith('state:')) passState(id.slice(6));
+      if (!replaying) {
+        store.kvSet('broomCue', i, { noHistory: true });
+        for (const id of leg.cues[i].highlight) if (id.startsWith('state:')) passState(id.slice(6));
+      }
     },
     onState: (playing) => {
       $('btn-play').querySelector('.ico')!.textContent = playing ? '⏸' : '▶';
       $('btn-play').querySelector('.lbl')!.textContent = playing ? '暂停' : player.cueIndex >= 0 ? '继续' : '播放第①章';
     },
     onFinish: async () => {
+      if (replaying) { replaying = false; showFinale(leg.finale); $('btn-play').querySelector('.lbl')!.textContent = '再听一遍'; return; }
+      await store.kvSet('broomCue', leg.cues.length);
       const pages = (await store.kvGet<number[]>('pages')) ?? [];
       if (!pages.includes(leg.chapter)) pages.push(leg.chapter);
       await store.kvSet('pages', pages);
@@ -65,7 +76,33 @@ async function boot() {
     },
   });
 
-  $('btn-play').onclick = () => (player.isPlaying ? player.pause() : player.play());
+  $('btn-play').onclick = async () => {
+    if (player.isPlaying) return player.pause();
+    if (player.cueIndex < 0 && !replaying) {
+      const [fz, tz] = leg.title.zh.split('：')[1].split('→').map((x) => x.trim());
+      if (!(await confirmDepart(fz, tz, leg.title.de.split('→')[1].trim()))) return;
+    }
+    player.play();
+  };
+  // Parent page: long press on the play button or on the broom.
+  const openParentPage = () => openParent({
+    cue: () => player.cueIndex,
+    placeAt: (i) => { replaying = false; player.placeAt(i); if (i >= 0 && i < leg.cues.length) showSubtitle(leg.cues[i].text); },
+    replay: () => { replaying = true; player.reset(); player.play(); },
+    refresh: async () => {
+      map.visited = new Set(Object.keys(await store.getVisits()));
+      crests = await store.getCrests();
+      map.refreshPoints();
+      renderCrestCount();
+      renderPages(await allPages());
+      const c = (await store.kvGet<number>('broomCue')) ?? -1;
+      player.placeAt(c);
+    },
+  });
+  onLongPress($('btn-play'), openParentPage);
+  { const c = await store.kvGet<number>('broomCue'); if (c != null && c >= 0) player.placeAt(c); }
+  $('btn-intro').onclick = () => playIntro();
+  if (!(await introSeen())) playIntro();
   $('sub-prev').onclick = () => player.jump(player.cueIndex - 1);
   $('sub-next').onclick = () => player.jump(player.cueIndex + 1);
   $('btn-lang').onclick = () => {

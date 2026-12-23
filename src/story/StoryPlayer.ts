@@ -8,6 +8,7 @@ export interface PlayerEvents {
   onCue: (index: number) => void;
   onFinish: () => void;
   onState: (playing: boolean) => void;
+  onHold?: () => void;   // long press on the broom (parent menu)
 }
 
 /**
@@ -40,6 +41,11 @@ export class StoryPlayer {
     b.scale.set(0.5);
     b.rotation = -0.5;
     this.broom.label = 'broom';
+    this.broom.eventMode = 'static';
+    this.broom.cursor = 'pointer';
+    let hold: number | undefined;
+    this.broom.on('pointerdown', () => { hold = window.setTimeout(() => ev.onHold?.(), 1200); });
+    for (const e of ['pointerup', 'pointerupoutside', 'pointerleave'] as const) this.broom.on(e, () => clearTimeout(hold));
     map.addFx(this.broom);
     map.setRoute(leg.path, 0);
     this.place();
@@ -77,6 +83,25 @@ export class StoryPlayer {
     this.map.clearLit();
     this.map.setRouteProgress(0);
     this.place();
+  }
+
+  get cueCount() { return this.leg.cues.length; }
+  get legInfo() { return this.leg; }
+
+  /** Parent: put the broom at a stop without playing. -1 = start, cues.length = end. */
+  placeAt(i: number) {
+    this.pause();
+    this.map.clearLit();
+    const n = this.leg.cues.length;
+    const k = Math.max(-1, Math.min(n, i));
+    for (let j = 0; j <= Math.min(k, n - 1); j++) for (const id of this.leg.cues[j].highlight) this.map.highlight(id);
+    this.cue = k >= n ? n - 1 : k;
+    this.t = this.from = this.to = k < 0 ? 0 : k >= n ? 1 : this.leg.cues[k].at;
+    this.moveT = 1;
+    this.map.setRouteProgress(this.t);
+    this.place();
+    const [x, y] = pointAt(this.pts, this.t);
+    this.map.flyTo(x, y, 2.6, 900);
   }
 
   /** Jump to a cue (used by the subtitle arrows). */
