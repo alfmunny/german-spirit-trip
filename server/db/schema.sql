@@ -152,6 +152,23 @@ CREATE TABLE IF NOT EXISTS clue_finds (
 );
 CREATE INDEX IF NOT EXISTS clue_finds_child ON clue_finds(child_id, chapter);
 
+-- Friends moments (src/content/moments.ts): small optional per-day tasks with the friends
+-- we stay with (photo together, a card game, ...). Friends' names never go in content/repo.
+CREATE TABLE IF NOT EXISTS moments (
+  id          TEXT PRIMARY KEY,     -- 'moment:<child_id>:<date>:<moment_id>'
+  child_id    TEXT REFERENCES children(id),
+  device_id   TEXT,
+  day         TEXT NOT NULL,        -- '2026-12-24' (Europe/Berlin)
+  moment_id   TEXT NOT NULL,        -- 'm:cards'
+  photo_id    TEXT REFERENCES photos(id),
+  done_at     INTEGER NOT NULL,
+  created_at  INTEGER NOT NULL,
+  updated_at  INTEGER NOT NULL,
+  deleted_at  INTEGER,
+  server_seq  INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS moments_child ON moments(child_id, day);
+
 -- Where the car is (from the iPhone tracker page). Only the latest fix is kept.
 CREATE TABLE IF NOT EXISTS location_latest (
   id          INTEGER PRIMARY KEY CHECK (id = 1),   -- single row

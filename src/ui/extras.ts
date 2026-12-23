@@ -1,6 +1,7 @@
 // Demo screens added 2026-12-23: characters (人物), trip plan + photo treasure hunt (行程寻宝),
 // and the parent pass (长按 + 家长密码). Local only (IndexedDB); the AI photo check and
 // the iPhone tracker need the server (see docs/ARCHITECTURE.md 1.7, 8.6).
+import { MOMENTS, momentsFor } from '../content/moments';
 import { CHARACTERS, type Character } from '../content/characters';
 import { CLUES, PAGES, PAGE_NEEDS, type Clue } from '../content/quests';
 import { TRIP } from '../content/trip';
@@ -148,6 +149,7 @@ function onLongPress(el: HTMLElement, fn: () => void) {
 // ---------- trip plan + treasure hunt ----------
 interface Find { method: 'photo' | 'parent' | 'spotted'; at: number }
 const getFinds = async () => (await store.kvGet<Record<string, Find>>('clueFinds')) ?? {};
+const getMoments = async () => (await store.kvGet<Record<string, Record<string, number>>>('moments')) ?? {};
 const getDayPass = async () => (await store.kvGet<Record<string, number>>('dayPass')) ?? {};
 
 export async function pagesFromClues(): Promise<number[]> {
@@ -169,8 +171,9 @@ export async function openPlan(onPages: (p: number[]) => void, onFly: (placeId: 
   m.hidden = false;
   const finds = await getFinds();
   const dayPass = await getDayPass();
+  const moments = await getMoments();
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
-  const starOf = (date: string) => !!dayPass[date] || CLUES.some((c) => c.date === date && finds[c.id]);
+  const starOf = (date: string) => !!dayPass[date] || Object.keys(moments[date] ?? {}).length > 0 || CLUES.some((c) => c.date === date && finds[c.id]);
   const stars = TRIP.filter((d) => starOf(d.date)).length;
   m.innerHTML = `<div class="sheet plan-sheet">
     <button class="card-close" aria-label="关闭">✕</button>
@@ -186,6 +189,7 @@ export async function openPlan(onPages: (p: number[]) => void, onFly: (placeId: 
           ${dayPass[d.date] ? '<em class="passed">家长放行</em>' : ''}
         </div>
         ${clues.map((c) => clueRow(c, finds[c.id])).join('')}
+        ${momentsFor(d.date).length ? `<div class="moments" data-day="${d.date}"><span class="m-head">${d.date === '2026-12-24' ? '👫 朋友家试玩夜' : '👫 和朋友'}</span>${momentsFor(d.date).map((mo) => `<button class="moment ${moments[d.date]?.[mo.id] ? 'done' : ''}" data-id="${mo.id}" aria-label="${esc(mo.label.zh)}"><span class="mo-ico">${mo.icon}</span><span class="mo-t">${esc(mo.label.zh)}</span>${mo.photo ? '<input type="file" accept="image/*" capture="environment" hidden>' : ''}${moments[d.date]?.[mo.id] ? '<span class="mo-ok">✓</span>' : ''}</button>`).join('')}</div>` : ''}
       </section>`;
     }).join('')}
   </div>`;
@@ -208,6 +212,27 @@ export async function openPlan(onPages: (p: number[]) => void, onFly: (placeId: 
     await store.kvSet('dayPass', all);
     refresh();
   }));
+  m.querySelectorAll<HTMLElement>('.moments').forEach((row) => {
+    const date = row.dataset.day!;
+    row.querySelectorAll<HTMLButtonElement>('.moment').forEach((b) => {
+      const mo = MOMENTS.find((x) => x.id === b.dataset.id)!;
+      const toggle = async () => {
+        const all = await getMoments();
+        const day = (all[date] ??= {});
+        const on = !day[mo.id];
+        if (on) day[mo.id] = Date.now(); else delete day[mo.id];
+        await store.kvSet('moments', all);
+        await refresh();
+        if (on) say({ zh: `太好了！${mo.label.zh}，小扫记下来啦。`, de: `Toll! ${mo.label.de} – Besi hat es notiert.` });
+      };
+      const input = b.querySelector<HTMLInputElement>('input[type=file]');
+      if (input) {
+        input.onclick = (e) => e.stopPropagation();
+        input.onchange = async () => { const f = input.files?.[0]; if (!f) return; await store.addPhoto(`friends:${date}`, f); if (!(await getMoments())[date]?.[mo.id]) await toggle(); };
+      }
+      b.onclick = () => { say(mo.label); if (input && !b.classList.contains('done')) input.click(); else toggle(); };
+    });
+  });
   m.querySelectorAll<HTMLElement>('.clue').forEach((el) => {
     const c = CLUES.find((x) => x.id === el.dataset.id)!;
     el.querySelector<HTMLButtonElement>('[data-act=hear]')!.onclick = () => say(c.clue);
