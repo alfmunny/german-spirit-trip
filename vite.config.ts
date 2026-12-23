@@ -9,7 +9,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icons/*.png'],
-      workbox: { globPatterns: ['**/*.{js,css,html,png,svg,json,woff2}'], maximumFileSizeToCacheInBytes: 5 * 1024 * 1024 },
+      workbox: { globPatterns: ['**/*.{js,css,html,png,jpg,webp,svg,json,woff2}'], maximumFileSizeToCacheInBytes: 5 * 1024 * 1024 },
       manifest: {
         name: '德国精神之旅 · Reise durch Deutschland',
         short_name: '德国精神之旅',
