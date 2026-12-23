@@ -55,6 +55,7 @@
 - 这里的“分数”只表示**收集和探索进度**，不按答对答错计分。答错照样讲解、帮孩子改对。
 - 主线、每日计划、主题、成就规则**全部是可编辑的内容文件**，故事和行程还会再调整，改文件就行，不用改代码：
   - `src/content/trip.ts`：每天 `{date, title, from, to, stay, legIds, optionalStops, dayTask, chapter?}`
+  - **地图是探索层，日程是计划层**（用户 12/23）：`geo.ts` 里所有有趣的地方（如瓦尔特堡、克雷默桥、古腾堡博物馆、微缩景观世界）都画在地图上，孩子随时可以点、可以问小扫，不管我们会不会真的开到。`optionalStops` 只决定某天路线附近“建议去”的高亮；真的去了才打卡。去不了的地方也能收进收藏页（“我听过的故事”），但星星和书页只来自真实走过的路线。
   - `src/content/chapters/*.ts`：章节故事和书页
   - `src/content/themes.ts`：主题和对应的 feature/题目
   - `src/content/achievements.ts`：成就 `{id, name, icon, rule}`，`rule` 是声明式条件，例如 `{type: 'count', table: 'visits', where: {kind: 'river'}, gte: 5}`，由前端规则引擎根据本地数据计算
