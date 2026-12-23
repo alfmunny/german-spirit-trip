@@ -150,6 +150,27 @@ CREATE TABLE IF NOT EXISTS clue_finds (
 );
 CREATE INDEX IF NOT EXISTS clue_finds_child ON clue_finds(child_id, chapter);
 
+-- Where the car is (from the iPhone tracker page). Only the latest fix is kept.
+CREATE TABLE IF NOT EXISTS location_latest (
+  id          INTEGER PRIMARY KEY CHECK (id = 1),   -- single row
+  device_id   TEXT,
+  lat         REAL NOT NULL,
+  lon         REAL NOT NULL,
+  accuracy_m  REAL,
+  speed_mps   REAL,
+  at          INTEGER NOT NULL      -- UTC ms of the fix
+);
+
+-- Saved track, ONLY when a parent turns on "save today's route" (for the diary map).
+CREATE TABLE IF NOT EXISTS track_points (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  day         TEXT NOT NULL,        -- YYYY-MM-DD Europe/Berlin
+  lat         REAL NOT NULL,
+  lon         REAL NOT NULL,
+  at          INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS track_points_day ON track_points(day, at);
+
 CREATE TABLE IF NOT EXISTS day_progress (
   id          TEXT PRIMARY KEY,     -- 'day:<child_id>:<YYYY-MM-DD>'
   child_id    TEXT REFERENCES children(id),

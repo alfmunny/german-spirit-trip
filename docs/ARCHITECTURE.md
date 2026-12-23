@@ -59,7 +59,7 @@
   - `src/content/chapters/*.ts`：章节故事和书页
   - `src/content/themes.ts`：主题和对应的 feature/题目
   - `src/content/achievements.ts`：成就 `{id, name, icon, rule}`，`rule` 是声明式条件，例如 `{type: 'count', table: 'visits', where: {kind: 'river'}, gte: 5}`，由前端规则引擎根据本地数据计算
-- 每日任务默认：到达当天目的地（点“我们到了”或 GPS）+ 听完当天的故事段 + 至少问小扫一个问题。可以在 `trip.ts` 里按天改。
+- 每日任务默认：到达当天目的地（点“我们到了”，或 iPhone 定位显示到了）+ 听完当天的故事段 + 至少问小扫一个问题。可以在 `trip.ts` 里按天改。
 - 点亮星星、找回书页、解锁成就时有动画和小扫的语音庆祝。
 
 ## 1.7 主线玩法：拍照寻宝，找回书页（用户 12/23）
@@ -144,7 +144,7 @@ server/
   src/
     index.ts          启动、路由注册、CORS
     db.ts             打开 SQLite、跑迁移
-    routes/           auth.ts、sync.ts、photos.ts、ask.ts、quest.ts、tts.ts、stt.ts、diary.ts、export.ts
+    routes/           auth.ts、sync.ts、photos.ts、ask.ts、quest.ts、location.ts、tts.ts、stt.ts、diary.ts、export.ts
     ai/               prompts.ts、claude.ts、context.ts（把点击上下文拼成提示）
     voice/            provider.ts（TtsProvider/SttProvider 接口）、elevenlabs.ts、azure.ts（备选）
   db/
@@ -241,6 +241,22 @@ API 密钥只放在服务器的环境变量里，绝不进前端或仓库。
 - 备选：Azure AI Speech（每月 50 万字符免费，欧洲机房，中文/德文声音成熟，但听感不如 ElevenLabs 自然）。接口按 `TtsProvider` / `SttProvider` 封装，换服务只改服务器一个文件。
 - 播放器改动：`speech.ts` 改成“先找本地缓存的 MP3 → 再请求 `/api/tts` → 最后系统语音”；旁白和小扫的飞行仍按“一句一段音频，播完进入下一句”同步，所以动画代码不用改。
 
+## 8.6 车在哪：用 iPhone 定位，iPad 上小扫跟着走（用户 12/23）
+
+家里的 iPad 是 Wi-Fi 版，**没有 GPS**。Wi-Fi 版 iPad 连着 iPhone 热点时，自己也拿不到 iPhone 的 GPS，只能靠周围的 Wi-Fi 猜位置，在高速上基本不准（12/24 试玩夜可以顺便试一下）。所以位置从 iPhone 来：
+
+```
+iPhone（副驾的手机，插电）            服务器                 iPad（连 iPhone 热点）
+  打开 App 的“定位器”页  --POST /api/location-->  只存最新一条  <--GET 每 15 秒--  小扫沿路线移动
+  watchPosition + 屏幕常亮                                              显示“已开 x 公里，还有 y 公里”
+```
+
+- **定位器页**：同一个 PWA 的 `#/tracker`，大按钮“开始定位”。`navigator.geolocation.watchPosition({enableHighAccuracy: true})`，每 30 秒或每 500 米发一次 `{lat, lon, accuracy, speed, at}`。用 Screen Wake Lock 让屏幕常亮。**网页只有开着、屏幕亮着时才能定位**，所以要插电、放在支架上；切到别的 App 或锁屏就停了，页面回到前台会自动继续。
+- **iPad**：`src/game/location.ts` 每 15 秒拉一次最新位置，把点吸附到当天路线上（`legs` 的折线），算出已开和剩余公里，小扫飞到那里。经过线索点、州界、大河时可以提醒“快看窗外！”，正好配车上线索。
+- **没信号或没定位**：按出发时间和平均车速沿路线估计位置，小扫显示成半透明；孩子或家长也可以点“我们刚过了 X”手动校准。有位置了再平滑地飞过去。
+- **隐私**：服务器默认只保留**最新一条**位置（`location_latest`），不存轨迹。家长在设置里打开“保存今天的路线”后，才把点存进 `track_points`，给日记画路线用，可以一键删除。位置和其他数据一样只在我们自己的服务器上，只有带家庭令牌的设备能读。
+- **以后**：做成 Capacitor 原生 App 后，iPhone 可以在后台定位，不用一直亮屏。
+
 ## 9. 登录和隐私
 
 - 一个家庭口令（环境变量 `FAMILY_PASSCODE`）。设备第一次打开时输入口令，`POST /api/auth/pair` 返回一个随机 token（服务器只存 hash），iPad 存在 IndexedDB 里，之后每个请求带 `Authorization: Bearer <token>`。
@@ -292,4 +308,4 @@ export interface Platform {
 
 ## 14. 以后（不在今晚）
 
-Capacitor iOS App、预生成的 AI 配音或爸妈录音、GPS 自动触发路上小题（需要蜂窝版 iPad）、爸妈的内容编辑页、真实州徽美术、手绘风地图贴图、打印版旅行书 PDF。
+Capacitor iOS App、预生成的 AI 配音或爸妈录音、iPhone 后台定位（原生 App）、爸妈的内容编辑页、真实州徽美术、手绘风地图贴图、打印版旅行书 PDF。
