@@ -1,7 +1,7 @@
 import type { Bi } from './types';
 
-// DRAFT day plan (2026-12-23). The family will still adjust the main line:
-// edit this file, not the code. Chapters: 1 发明 Stuttgart, 2 力量 Dortmund,
+// Day plan. 12/24–12/27 confirmed by the family on 2026-12-23; days from 12/28 are still DRAFT.
+// Edit this file, not the code. Chapters: 1 发明 Stuttgart, 2 力量 Dortmund,
 // 3 童话 Hannover, 4 好奇 Braunschweig, 5 诗与音乐 Weimar, 6 尾声 home.
 export interface TripDay {
   date: string;            // YYYY-MM-DD, Europe/Berlin
@@ -18,11 +18,13 @@ export interface TripDay {
 const T = (zh: string, de: string): Bi => ({ zh, de });
 
 export const TRIP: TripDay[] = [
-  { date: '2026-12-24', title: T('出发！去斯图加特', 'Los geht’s nach Stuttgart'), from: 'muenchen', to: 'stuttgart', stay: T('朋友家', 'bei Freunden'), legIds: ['muenchen-stuttgart'], optionalStops: ['poi:ulmer-muenster'], dayTask: ['arrive', 'story', 'ask'] },
-  { date: '2026-12-25', title: T('圣诞节', 'Weihnachten'), from: 'stuttgart', to: 'stuttgart', stay: T('朋友家', 'bei Freunden'), legIds: [], optionalStops: [], dayTask: ['ask', 'photo'] },
-  { date: '2026-12-26', title: T('第一辆汽车', 'Das erste Auto'), from: 'stuttgart', to: 'stuttgart', stay: T('朋友家', 'bei Freunden'), legIds: [], optionalStops: ['poi:mercedes-museum'], chapter: 1, dayTask: ['quiz', 'ask'] },
-  { date: '2026-12-27', title: T('一路向北去鲁尔区', 'Nach Norden ins Ruhrgebiet'), from: 'stuttgart', to: 'dortmund', stay: T('朋友家', 'bei Freunden'), legIds: [], optionalStops: ['poi:heidelberger-schloss', 'poi:technik-speyer', 'poi:senckenberg'], dayTask: ['arrive', 'story', 'ask'] },
-  { date: '2026-12-28', title: T('煤矿和动物', 'Zechen und Tiere'), from: 'dortmund', to: 'dortmund', stay: T('朋友家', 'bei Freunden'), legIds: [], optionalStops: ['poi:zollverein'], chapter: 2, dayTask: ['quiz', 'ask'] },
+  // confirmed
+  { date: '2026-12-24', title: T('试玩夜：慕尼黑朋友家', 'Probenacht bei Freunden in München'), from: 'muenchen', to: 'muenchen', stay: T('慕尼黑西边的朋友家', 'bei Freunden im Münchner Westen'), legIds: [], optionalStops: [], dayTask: ['ask', 'photo'] },
+  { date: '2026-12-25', title: T('出发！去斯图加特', 'Los geht’s nach Stuttgart'), from: 'muenchen', to: 'stuttgart', stay: T('朋友家（1 晚）', 'bei Freunden (1 Nacht)'), legIds: ['muenchen-stuttgart'], optionalStops: ['poi:ulmer-muenster'], chapter: 1, dayTask: ['arrive', 'story', 'ask'] },
+  { date: '2026-12-26', title: T('沿莱茵河谷去多特蒙德', 'Durchs Rheintal nach Dortmund'), from: 'stuttgart', to: 'dortmund', stay: T('朋友家（2 晚），约 20:00 到', 'bei Freunden (2 Nächte), Ankunft ca. 20 Uhr'), legIds: [], optionalStops: ['poi:deutsches-eck', 'poi:loreley', 'poi:marksburg'], dayTask: ['arrive', 'story', 'ask'] },
+  { date: '2026-12-27', title: T('煤矿和力量', 'Zechen und Kraft'), from: 'dortmund', to: 'dortmund', stay: T('朋友家', 'bei Freunden'), legIds: [], optionalStops: ['poi:zollverein', 'poi:bergbau-museum'], chapter: 2, dayTask: ['quiz', 'ask'] },
+  // draft from here on (leave Dortmund 12/28)
+  { date: '2026-12-28', title: T('离开多特蒙德（待定）', 'Abfahrt aus Dortmund (offen)'), from: 'dortmund', to: 'hannover', stay: T('待定', 'offen'), legIds: [], optionalStops: [], dayTask: ['arrive', 'ask'] },
   { date: '2026-12-29', title: T('去汉诺威', 'Nach Hannover'), from: 'dortmund', to: 'hannover', stay: T('朋友家', 'bei Freunden'), legIds: [], optionalStops: ['poi:bergbau-museum', 'poi:hannover-zoo'], dayTask: ['arrive', 'story', 'ask'] },
   { date: '2026-12-30', title: T('童话之路', 'Märchenstraße'), from: 'hannover', to: 'hannover', stay: T('朋友家', 'bei Freunden'), legIds: [], optionalStops: ['poi:rattenfaenger', 'poi:muenchhausen', 'poi:hannover-zoo'], chapter: 3, dayTask: ['quiz', 'ask'] },
   { date: '2026-12-31', title: T('狮子城跨年', 'Silvester in der Löwenstadt'), from: 'hannover', to: 'braunschweig', stay: T('朋友家', 'bei Freunden'), legIds: [], optionalStops: ['poi:braunschweig-loewe'], dayTask: ['arrive', 'story', 'ask'] },
