@@ -11,6 +11,7 @@ export interface TripDay {
   stay: Bi;
   legIds: string[];        // story legs played on this day (src/content/legs.ts)
   optionalStops: string[]; // poi/city feature ids, all optional
+  mainStop?: string;       // the planned visit of the day (chosen by the family)
   chapter?: number;        // a magic book page can be found today
   dayTask: Array<'arrive' | 'story' | 'ask' | 'quiz' | 'photo'>;
 }
@@ -21,7 +22,7 @@ export const TRIP: TripDay[] = [
   // confirmed
   { date: '2026-12-24', title: T('试玩夜：慕尼黑朋友家', 'Probenacht bei Freunden in München'), from: 'muenchen', to: 'muenchen', stay: T('慕尼黑西边的朋友家', 'bei Freunden im Münchner Westen'), legIds: [], optionalStops: [], dayTask: ['ask', 'photo'] },
   { date: '2026-12-25', title: T('出发！去斯图加特', 'Los geht’s nach Stuttgart'), from: 'muenchen', to: 'stuttgart', stay: T('朋友家（1 晚）', 'bei Freunden (1 Nacht)'), legIds: ['muenchen-stuttgart'], optionalStops: ['poi:ulmer-muenster'], chapter: 1, dayTask: ['arrive', 'story', 'ask'] },
-  { date: '2026-12-26', title: T('沿莱茵河谷去多特蒙德', 'Durchs Rheintal nach Dortmund'), from: 'stuttgart', to: 'dortmund', stay: T('朋友家（2 晚），约 20:00 到', 'bei Freunden (2 Nächte), Ankunft ca. 20 Uhr'), legIds: [], optionalStops: ['poi:deutsches-eck', 'poi:loreley', 'poi:marksburg'], dayTask: ['arrive', 'story', 'ask'] },
+  { date: '2026-12-26', title: T('沿莱茵河谷去多特蒙德', 'Durchs Rheintal nach Dortmund'), from: 'stuttgart', to: 'dortmund', stay: T('朋友家（2 晚），约 20:00 到', 'bei Freunden (2 Nächte), Ankunft ca. 20 Uhr'), legIds: [], optionalStops: ['poi:deutsches-eck', 'poi:loreley', 'poi:marksburg'], mainStop: 'poi:deutsches-eck', dayTask: ['arrive', 'story', 'ask'] },
   { date: '2026-12-27', title: T('煤矿和力量', 'Zechen und Kraft'), from: 'dortmund', to: 'dortmund', stay: T('朋友家', 'bei Freunden'), legIds: [], optionalStops: ['poi:zollverein', 'poi:bergbau-museum'], chapter: 2, dayTask: ['quiz', 'ask'] },
   // draft from here on (leave Dortmund 12/28)
   { date: '2026-12-28', title: T('离开多特蒙德（待定）', 'Abfahrt aus Dortmund (offen)'), from: 'dortmund', to: 'hannover', stay: T('待定', 'offen'), legIds: [], optionalStops: [], dayTask: ['arrive', 'ask'] },
