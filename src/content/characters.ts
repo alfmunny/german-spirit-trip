@@ -41,6 +41,7 @@ export interface Character {
   note?: string;          // for parents / content authors
   group?: 'writer' | 'composer';           // default: writer / inventor
   knows?: { id: string; how: Bi }[];       // "谁认识谁": people already on the characters page
+  tune?: { title: Bi; notes: string; bpm: number };  // music-box clip (ui/musicBox.ts), typed from the score
 }
 
 export const CHARACTERS: Character[] = [

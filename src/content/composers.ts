@@ -14,6 +14,7 @@ const s = (pic: string, zh: string, de: string): Scene => ({ pic, zh, de });
 export const COMPOSERS: Character[] = [
   {
     id: 'person:bach', group: 'composer', lifeTale: 'life:bach',
+    tune: { title: T('C 大调前奏曲（开头）', 'Präludium C-Dur (Anfang)'), bpm: 132, notes: 'C4:0.5 E4:0.5 G4:0.5 C5:0.5 E5:0.5 G4:0.5 C5:0.5 E5:0.5 C4:0.5 E4:0.5 G4:0.5 C5:0.5 E5:0.5 G4:0.5 C5:0.5 E5:0.5 C4:0.5 D4:0.5 A4:0.5 D5:0.5 F5:0.5 A4:0.5 D5:0.5 F5:0.5 C4:0.5 D4:0.5 A4:0.5 D5:0.5 F5:0.5 A4:0.5 D5:0.5 F5:0.5 B3:0.5 D4:0.5 G4:0.5 D5:0.5 F5:0.5 G4:0.5 D5:0.5 F5:0.5 B3:0.5 D4:0.5 G4:0.5 D5:0.5 F5:0.5 G4:0.5 D5:0.5 F5:0.5 C4:0.5 E4:0.5 G4:0.5 C5:0.5 E5:0.5 G4:0.5 C5:0.5 E5:0.5 C4+E4+G4+C5:2' },
     name: T('巴赫', 'Johann Sebastian Bach'), years: '1685–1750', icon: '🎹',
     places: ['city:eisenach', 'city:weimar', 'city:luebeck'],
     role: T('音乐家里的“老爷爷”。他在埃森纳赫出生，在魏玛弹过管风琴，年轻时还走路去吕贝克听音乐。', 'Der „Urgroßvater“ der Musik: geboren in Eisenach, Organist in Weimar, zu Fuß nach Lübeck gewandert.'),
@@ -33,6 +34,7 @@ export const COMPOSERS: Character[] = [
   },
   {
     id: 'person:beethoven', group: 'composer', lifeTale: 'life:beethoven',
+    tune: { title: T('欢乐颂', 'Ode an die Freude'), bpm: 120, notes: 'E5:1 E5:1 F5:1 G5:1 G5:1 F5:1 E5:1 D5:1 C5:1 C5:1 D5:1 E5:1 E5:1.5 D5:0.5 D5:2 E5:1 E5:1 F5:1 G5:1 G5:1 F5:1 E5:1 D5:1 C5:1 C5:1 D5:1 E5:1 D5:1.5 C5:0.5 C5:2' },
     name: T('贝多芬', 'Ludwig van Beethoven'), years: '1770–1827', icon: '🎼',
     places: ['city:bonn'],
     role: T('听不见声音，还写出最美音乐的人。席勒的《欢乐颂》就是他配的曲子。', 'Der Musiker, der taub wurde und trotzdem die schönste Musik schrieb, auch zu Schillers „Ode an die Freude“.'),
@@ -52,6 +54,7 @@ export const COMPOSERS: Character[] = [
   },
   {
     id: 'person:mendelssohn', group: 'composer', lifeTale: 'life:mendelssohn',
+    tune: { title: T('圣诞歌《听啊，天使在高唱》（他的旋律）', 'Weihnachtslied „Hark! The Herald Angels Sing“ (seine Melodie)'), bpm: 112, notes: 'C5:1 F5:1 F5:1.5 E5:0.5 F5:1 A5:1 A5:1 G5:1 C6:1 C6:1 C6:1.5 Bb5:0.5 A5:1 G5:1 A5:2 C5:1 F5:1 F5:1.5 E5:0.5 F5:1 A5:1 A5:1 G5:1 C6:1 G5:1 G5:1.5 E5:0.5 E5:1 D5:1 C5:2' },
     name: T('门德尔松', 'Felix Mendelssohn Bartholdy'), years: '1809–1847', icon: '🎻',
     places: ['city:hamburg', 'city:weimar'],
     role: T('十二岁就去魏玛给歌德弹琴的小音乐家。', 'Der junge Musiker, der mit zwölf Jahren Goethe in Weimar vorspielte.'),
@@ -92,6 +95,7 @@ export const COMPOSERS: Character[] = [
   },
   {
     id: 'person:brahms', group: 'composer', lifeTale: 'life:brahms',
+    tune: { title: T('摇篮曲', 'Wiegenlied'), bpm: 96, notes: 'E5:0.5 E5:0.5 G5:2 E5:0.5 E5:0.5 G5:2 E5:0.5 G5:0.5 C6:1 B5:1.5 A5:0.5 A5:1 G5:1 D5:0.5 E5:0.5 F5:1 D5:1 D5:0.5 E5:0.5 F5:2 D5:0.5 F5:0.5 B5:0.5 A5:0.5 G5:1 B5:1 C6:3' },
     name: T('勃拉姆斯', 'Johannes Brahms'), years: '1833–1897', icon: '🌙',
     places: ['city:hamburg'],
     role: T('写了世界上最有名的摇篮曲的人，他是汉堡人。', 'Der Hamburger, der das berühmteste Wiegenlied der Welt schrieb.'),
