@@ -64,7 +64,7 @@ body.history.sad #map canvas { filter: saturate(.4) brightness(.93); }
 /* bottom: sentence above, play + time line below; never on top of each other */
 .h-bar, .h-paintbar { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(12px + var(--safe-b)); z-index: 9; width: min(1100px, calc(100vw - 24px)); background: rgba(255, 250, 240, .97); border-radius: 24px; box-shadow: var(--shadow); padding: 12px 18px 10px; }
 .h-text { text-align: center; cursor: pointer; min-height: 62px; }
-.h-main { font-size: 22px; font-weight: 700; line-height: 1.45; } .h-alt { font-size: 14px; opacity: .62; line-height: 1.4; margin-top: 2px; }
+.h-main { font-size: 22px; font-weight: 700; line-height: 1.45; text-wrap: balance; } .h-alt { text-wrap: balance; font-size: 14px; opacity: .62; line-height: 1.4; margin-top: 2px; }
 .h-row { display: flex; align-items: center; gap: 36px; margin-top: 6px; }
 .h-row .btn { min-width: 64px; min-height: 60px; font-size: 24px; border-radius: 20px; flex: none; }
 .h-line { position: relative; flex: 1; height: 72px; cursor: grab; touch-action: none; margin-right: 16px; outline: none; }
@@ -99,7 +99,9 @@ body.history.sad #map canvas { filter: saturate(.4) brightness(.93); }
 .h-arts i { width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px #ffe9a0; }
 .h-arts .dim { opacity: .45; }
 .arts .h-town i { display: none; }
-.arts .h-town span { top: 14px; } .arts .h-town.up span { top: -14px; } .arts .h-town.under span { top: 26px; }
+.arts .h-town span { top: 14px; } .arts .h-town.up span { top: -14px; } .arts .h-town.under span { top: 46px; }
+/* people stand a little above their lamps, names below them */
+.arts .h-actor:not(.h-thing) .h-puppet { bottom: 20px; } .arts .h-who { top: 22px; }
 .h-blue { display: block; font-style: normal; filter: hue-rotate(185deg) saturate(3.2); }
 
 /* who is this? */
