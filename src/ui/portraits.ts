@@ -82,6 +82,125 @@ export const SCHILLER_SVG = `
   <circle cx="72" cy="64" r="8" fill="#c4612f"/><circle cx="128" cy="64" r="8" fill="#c4612f"/>
 </svg>`;
 
+
+// Shared body: coat colour, waving arm (optionally holding something), resting arm.
+const body = (coat: string, seam: string, skin: string, hold = '', rest = '') => `
+  <ellipse cx="100" cy="250" rx="62" ry="7" fill="#000" opacity=".12"/>
+  <path d="M52 250 Q50 170 100 150 Q150 170 148 250 Z" fill="${coat}"/>
+  <path d="M100 152 L88 250 M100 152 L112 250" stroke="${seam}" stroke-width="3"/>
+  <path d="M60 175 Q54 205 74 220" stroke="${coat}" stroke-width="16" fill="none" stroke-linecap="round"/>
+  <circle cx="76" cy="220" r="7" fill="${skin}"/>${rest}
+  <g class="arm" style="transform-origin:140px 172px">
+    <path d="M140 172 Q166 150 168 120" stroke="${coat}" stroke-width="16" fill="none" stroke-linecap="round"/>
+    <circle cx="168" cy="114" r="8" fill="${skin}"/>${hold}
+  </g>`;
+
+// Gutenberg: red fur-trimmed cap and a long forked beard (as in the old prints); holds a metal letter A.
+export const GUTENBERG_SVG = `
+<svg class="figure gutenberg" viewBox="0 0 200 260" role="img" aria-label="古腾堡 Gutenberg">
+  ${body('#8a3b2e', '#6f2e24', '#f0ccaa', `
+    <g transform="translate(160 78)"><rect width="22" height="30" rx="2" fill="#9aa3ab" stroke="#6c757d" stroke-width="2"/>
+    <text x="11" y="23" font-size="20" font-weight="700" text-anchor="middle" fill="#3d4349" font-family="Georgia,serif">A</text></g>`)}
+  ${face('#f0ccaa', '#e98b7a')}
+  <!-- long forked beard (his sign) -->
+  <path d="M70 100 Q72 150 92 176 L100 160 L108 176 Q128 150 130 100 Q124 122 100 124 Q76 122 70 100 Z" fill="#8c6a45"/>
+  <path d="M90 116 Q100 112 110 116" stroke="#8c6a45" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path class="mouth-closed" d="M93 120 Q100 124 107 120" stroke="#7a3b2a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <!-- red cap with a fur brim -->
+  <path d="M66 70 Q70 34 100 32 Q130 34 134 70 Z" fill="#b8402f"/>
+  <rect x="62" y="62" width="76" height="16" rx="8" fill="#c9a87a"/>
+  <path d="M66 66 h68" stroke="#b08d5f" stroke-width="2" stroke-dasharray="3 4"/>
+</svg>`;
+
+// The Brothers Grimm: two brothers side by side, Jacob (left, darker hair) and Wilhelm (right) with a book of tales.
+const mini = (x: number, coat: string, hair: string, extra = '') => `
+  <g transform="translate(${x} 95) scale(.62)">
+    <path d="M52 250 Q50 170 100 150 Q150 170 148 250 Z" fill="${coat}"/>
+    <path d="M86 150 Q100 166 114 150 Q108 172 100 176 Q92 172 86 150 Z" fill="#fffaf0"/>
+    <path d="M64 92 Q58 50 100 46 Q142 50 136 92 Q132 66 100 64 Q68 66 64 92 Z" fill="${hair}"/>
+    ${face('#f3d2b3', '#e98b7a')}
+    <path d="M64 86 Q58 110 66 122 L70 94 Z" fill="${hair}"/><path d="M136 86 Q142 110 134 122 L130 94 Z" fill="${hair}"/>
+    ${extra}
+  </g>`;
+export const GRIMM_SVG = `
+<svg class="figure grimm" viewBox="0 0 200 260" role="img" aria-label="格林兄弟 Brüder Grimm">
+  <ellipse cx="100" cy="250" rx="80" ry="7" fill="#000" opacity=".12"/>
+  ${mini(-12, '#3e5a7a', '#4a3424')}
+  ${mini(88, '#6a4f7a', '#7a5a3a')}
+  <!-- the shared book of fairy tales (their sign) -->
+  <g class="arm" style="transform-origin:100px 230px">
+    <g transform="translate(77 206) rotate(-6)">
+      <rect width="46" height="34" rx="3" fill="#2f6b3a"/><rect x="3" y="3" width="40" height="28" rx="2" fill="#f6e7c1"/>
+      <text x="23" y="23" font-size="15" text-anchor="middle">🐸</text>
+    </g>
+  </g>
+</svg>`;
+
+// Wilhelm Busch: bald top, big bushy beard; holds a sketchbook with two little rascals.
+export const BUSCH_SVG = `
+<svg class="figure busch" viewBox="0 0 200 260" role="img" aria-label="威廉·布施 Wilhelm Busch">
+  ${body('#4f5d3a', '#3e4a2d', '#f2cfae', `
+    <path d="M166 116 L176 72" stroke="#c98a3a" stroke-width="5" stroke-linecap="round"/><path d="M176 72 L178 64" stroke="#333" stroke-width="3" stroke-linecap="round"/>`,
+  `<g transform="translate(44 182) rotate(-8)"><rect width="44" height="34" rx="3" fill="#fffdf6" stroke="#c9b98f" stroke-width="2"/>
+    <circle cx="14" cy="16" r="7" fill="none" stroke="#333" stroke-width="1.6"/><path d="M9 9 l3 -5 l2 5 M15 9 l3 -5" stroke="#333" stroke-width="1.4" fill="none"/>
+    <circle cx="31" cy="17" r="7" fill="none" stroke="#333" stroke-width="1.6"/><path d="M25 11 q6 -6 12 0" stroke="#333" stroke-width="1.6" fill="none"/></g>`)}
+  ${face('#f2cfae', '#e98b7a')}
+  <!-- bushy beard and moustache (his sign) -->
+  <path d="M68 98 Q66 146 100 152 Q134 146 132 98 Q126 120 100 122 Q74 120 68 98 Z" fill="#a08a6a"/>
+  <path d="M84 112 Q100 104 116 112 Q100 118 84 112 Z" fill="#a08a6a"/>
+  <path class="mouth-closed" d="M94 120 Q100 124 106 120" stroke="#7a3b2a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <!-- bald top, hair only at the sides -->
+  <path d="M64 92 Q62 70 70 62 Q66 82 72 96 Z" fill="#a08a6a"/><path d="M136 92 Q138 70 130 62 Q134 82 128 96 Z" fill="#a08a6a"/>
+  <path d="M86 58 Q100 54 114 58" stroke="#e8c09c" stroke-width="3" fill="none" stroke-linecap="round"/>
+</svg>`;
+
+// Lessing: white wig with rolled side curls; holds the ring from the ring parable.
+export const LESSING_SVG = `
+<svg class="figure lessing" viewBox="0 0 200 260" role="img" aria-label="莱辛 Lessing">
+  ${body('#8a6a3a', '#6f552e', '#f3d2b3', `
+    <circle cx="170" cy="100" r="9" fill="none" stroke="#e1b73c" stroke-width="4"/><circle cx="170" cy="90" r="4" fill="#d9534f"/>`)}
+  <path d="M86 150 Q100 166 114 150 Q108 172 100 176 Q92 172 86 150 Z" fill="#fffaf0"/>
+  <!-- white wig (his sign) -->
+  <path d="M64 90 Q60 46 100 44 Q140 46 136 90 Q132 64 100 62 Q68 64 64 90 Z" fill="#eeeae2"/>
+  ${face('#f3d2b3', '#e98b7a')}
+  <g fill="#eeeae2" stroke="#d6d0c4" stroke-width="1.5">
+    <ellipse cx="64" cy="92" rx="9" ry="6"/><ellipse cx="64" cy="106" rx="9" ry="6"/>
+    <ellipse cx="136" cy="92" rx="9" ry="6"/><ellipse cx="136" cy="106" rx="9" ry="6"/>
+  </g>
+</svg>`;
+
+// Thomas Mann: neat dark side parting, small moustache, suit and tie; holds his thick book.
+export const MANN_SVG = `
+<svg class="figure mann" viewBox="0 0 200 260" role="img" aria-label="托马斯·曼 Thomas Mann">
+  ${body('#3b4250', '#2c323d', '#f2cfae', '',
+  `<g transform="translate(46 188) rotate(-10)"><rect width="34" height="40" rx="3" fill="#7a2f2f"/><rect x="30" y="2" width="6" height="36" fill="#f6e7c1"/>
+    <text x="16" y="25" font-size="9" font-weight="700" text-anchor="middle" fill="#f6e7c1" font-family="Georgia,serif">B</text></g>`)}
+  <!-- white collar and tie -->
+  <path d="M84 150 L100 168 L116 150 L110 148 L100 158 L90 148 Z" fill="#fffaf0"/>
+  <path d="M100 160 L95 190 L100 198 L105 190 Z" fill="#2f5b8a"/>
+  ${face('#f2cfae', '#e98b7a')}
+  <!-- small moustache (his sign) -->
+  <path d="M88 108 Q100 102 112 108 Q100 112 88 108 Z" fill="#3a2e26"/>
+  <!-- neat hair with a side parting -->
+  <path d="M66 88 Q62 48 100 46 Q138 48 134 88 Q132 66 116 62 Q96 70 74 64 Q68 72 66 88 Z" fill="#3a2e26"/>
+  <path d="M84 50 Q86 58 84 66" stroke="#f2cfae" stroke-width="2" fill="none" opacity=".6"/>
+</svg>`;
+
+// Luther: black scholar's cap and black gown; holds his German Bible.
+export const LUTHER_SVG = `
+<svg class="figure luther" viewBox="0 0 200 260" role="img" aria-label="马丁·路德 Martin Luther">
+  ${body('#2b2b2e', '#1d1d20', '#f0c9a4', '',
+  `<g transform="translate(42 186) rotate(-8)"><rect width="44" height="34" rx="3" fill="#6b3a1f"/><rect x="3" y="3" width="38" height="28" rx="2" fill="#f6e7c1"/>
+    <path d="M22 3 V31" stroke="#c9b98f" stroke-width="1.5"/><path d="M10 12 h8 M10 17 h8 M10 22 h8 M26 12 h8 M26 17 h8 M26 22 h8" stroke="#8a7a5c" stroke-width="1.5"/></g>`)}
+  <!-- round face (he looks round and friendly in Cranach's paintings) -->
+  <ellipse cx="100" cy="96" rx="38" ry="42" fill="#f0c9a4"/>
+  ${face('#f0c9a4', '#e98b7a')}
+  <!-- short dark hair under the cap -->
+  <path d="M62 96 Q60 74 68 66 L72 98 Z" fill="#3a2e26"/><path d="M138 96 Q140 74 132 66 L128 98 Z" fill="#3a2e26"/>
+  <!-- black scholar's cap (his sign) -->
+  <path d="M60 70 Q62 36 100 34 Q138 36 140 70 Q120 60 100 60 Q80 60 60 70 Z" fill="#1d1d20"/>
+</svg>`;
+
 // Real likenesses for the back of the card. Both paintings are public domain
 // (artists died long ago). The image files are added by the content pipeline
 // from Wikimedia Commons into public/portraits/ (not fetched at runtime).
@@ -99,4 +218,10 @@ export const REAL_PORTRAITS: Record<string, { file: string; caption: { zh: strin
 export const FIGURES: Record<string, string> = {
   'person:goethe': GOETHE_SVG,
   'person:schiller': SCHILLER_SVG,
+  'person:gutenberg': GUTENBERG_SVG,
+  'person:grimm': GRIMM_SVG,
+  'person:busch': BUSCH_SVG,
+  'person:lessing': LESSING_SVG,
+  'person:thomas-mann': MANN_SVG,
+  'person:luther': LUTHER_SVG,
 };
