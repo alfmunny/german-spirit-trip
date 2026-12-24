@@ -132,7 +132,7 @@ export const CHARACTERS: Character[] = [
     note: 'Do not tell the original ending (the boys are ground in the mill).',
   },
   {
-    id: 'person:lessing', name: T('莱辛', 'Gotthold Ephraim Lessing'), years: '1729–1781', icon: '🦊',
+    id: 'person:lessing', lifeTale: 'life:lessing', name: T('莱辛', 'Gotthold Ephraim Lessing'), years: '1729–1781', icon: '🦊',
     places: ['city:braunschweig'],
     role: T('爱提问的作家。在布伦瑞克帮孩子找回“好奇之页”。', 'Der neugierige Dichter. Hilft in Braunschweig bei der Seite der Neugier.'),
     appears: [{ chapter: 4, how: T('莱辛给孩子出“为什么”的谜语，再讲一个小动物寓言。', 'Lessing stellt Warum-Rätsel und erzählt eine Fabel.') }],
@@ -142,13 +142,13 @@ export const CHARACTERS: Character[] = [
       { title: T('乌鸦和狐狸（莱辛的寓言）', 'Der Rabe und der Fuchs'),
         retelling: T('乌鸦嘴里叼着一块肉。狐狸想要，就拼命夸乌鸦：“你真了不起！”乌鸦一高兴，张嘴说话，肉就掉了。莱辛说：别因为别人夸你，就忘了想一想。',
                         'Der Fuchs lobt den Raben, bis der sein Stück Fleisch fallen lässt. Lass dich vom Lob nicht dumm machen.') },
-      { title: T('智者纳坦（简单说）', 'Nathan der Weise (ganz kurz)'), year: 1779,
+      { title: T('智者纳坦：三枚戒指', 'Nathan der Weise: die Ringparabel'), year: 1779, tale: 'tale:ringparabel',
         retelling: T('一个父亲有三个儿子，只有一枚宝贵的戒指。他做了两枚一模一样的，每个儿子都得到一枚。没人知道哪枚是真的，所以每个人都要做好人，来证明自己。',
                         'Ein Vater hat drei Söhne und einen Ring. Er lässt zwei gleiche machen. Jeder soll durch gute Taten zeigen, dass er ihn verdient.') },
     ],
   },
   {
-    id: 'person:thomas-mann', name: T('托马斯·曼', 'Thomas Mann'), years: '1875–1955', icon: '🏠',
+    id: 'person:thomas-mann', lifeTale: 'life:thomas-mann', name: T('托马斯·曼', 'Thomas Mann'), years: '1875–1955', icon: '🏠',
     places: ['city:luebeck'],
     role: T('吕贝克出生的大作家。1/1 在吕贝克出场，给去魏玛的路上一个提示。', 'Großer Schriftsteller aus Lübeck. Gibt am 1.1. einen Hinweis für Weimar.'),
     appears: [{ date: '2027-01-01', how: T('在吕贝克，托马斯·曼说：“去魏玛吧，我也写过一本关于歌德的书。”（这是游戏里的话）', 'In Lübeck schickt er Besi nach Weimar (Spielszene).') }],
@@ -162,7 +162,7 @@ export const CHARACTERS: Character[] = [
     note: 'Died 1955, so his German texts are public domain in the EU since 2026, but translations may not be. Keep to life + our own short summary.',
   },
   {
-    id: 'person:luther', name: T('马丁·路德', 'Martin Luther'), years: '1483–1546', icon: '📖',
+    id: 'person:luther', lifeTale: 'life:luther', name: T('马丁·路德', 'Martin Luther'), years: '1483–1546', icon: '📖',
     places: ['poi:wartburg', 'city:erfurt', 'poi:erfurter-dom'],
     role: T('探索层人物：点瓦尔特堡或埃尔福特时出现（不在主线里）。', 'Entdecker-Figur bei Wartburg und Erfurt (nicht in der Hauptgeschichte).'),
     appears: [],
