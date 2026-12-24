@@ -122,7 +122,14 @@ export function speak(text: string, lang: 'zh' | 'de', estimateSec: number): Pro
           if (e.error === 'interrupted' || e.error === 'canceled') return end(false);
           timerFinish();
         };
-        synth.cancel();
+        // Safari/iPad: speak() right after cancel() can let the old sentence go on or replay it,
+        // so give the cancel a moment to land before the new sentence starts.
+        if (synth.speaking || synth.pending) {
+          synth.cancel();
+          await new Promise((r) => setTimeout(r, 120));
+          if (done) return;
+          synth.cancel();
+        }
         synth.speak(u);
       } catch {
         timerFinish();
