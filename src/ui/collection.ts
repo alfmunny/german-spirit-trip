@@ -10,6 +10,8 @@ import { STATES } from '../content/geo';
 import { CHARACTERS } from '../content/characters';
 import { openTale, minutes, estimate } from './talePlayer';
 import { speak } from '../story/speech';
+import { getGames, total, type GameData } from '../games/points';
+import { boardHtml, wireBoard } from '../games/board';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const T = (zh: string, de: string): Bi => ({ zh, de });
@@ -36,7 +38,7 @@ async function doMark(id: string, scene: number, of: number) {
 }
 
 interface Stats {
-  heard: Set<string>; pages: number[]; crests: number; quizzes: number; clues: number; moments: number;
+  heard: Set<string>; pages: number[]; crests: number; quizzes: number; clues: number; moments: number; games: GameData;
 }
 async function stats(pagesNow?: () => Promise<number[]>): Promise<Stats> {
   const h = await getHeard();
@@ -51,6 +53,7 @@ async function stats(pagesNow?: () => Promise<number[]>): Promise<Stats> {
     crests: Object.values(crests).filter((c) => c.litAt).length,
     quizzes: Object.keys(quiz).length,
     clues: Object.keys(finds).length,
+    games: await getGames(),
     moments: Object.values(moments).reduce((a, d) => a + Object.keys(d).length, 0),
   };
 }
@@ -78,6 +81,10 @@ const TROPHIES: Trophy[] = [
   { id: 't:clue10', icon: '🔍', tier: 'silver', name: T('大侦探', 'Großer Detektiv'), how: T('找到 10 条线索', 'Zehn Hinweise finden'), ok: (s) => s.clues >= 10 },
   { id: 't:friend1', icon: '🧑‍🤝‍🧑', tier: 'bronze', name: T('好朋友', 'Gute Freunde'), how: T('完成一个和朋友的任务', 'Eine Freunde-Aufgabe machen'), ok: (s) => s.moments >= 1 },
   { id: 't:friend10', icon: '🎉', tier: 'silver', name: T('朋友遍天下', 'Überall Freunde'), how: T('完成 10 个和朋友的任务', 'Zehn Freunde-Aufgaben'), ok: (s) => s.moments >= 10 },
+  { id: 't:game1', icon: '🎮', tier: 'bronze', name: T('开始玩啦', 'Los gespielt'), how: T('在小游戏里得到第一颗星', 'Den ersten Stern im Spiel holen'), ok: (s) => total(s.games) >= 1 },
+  { id: 't:game-all', icon: '🎪', tier: 'silver', name: T('样样都会', 'Alles ausprobiert'), how: T('六个小游戏都得过分', 'In allen sechs Spielen Punkte holen'), ok: (s) => ['drift', 'drive', 'water', 'puzzle', 'memory', 'music'].every((g) => (s.games.byGame[g]?.points ?? 0) > 0) },
+  { id: 't:seas', icon: '🌊', tier: 'gold', name: T('三片大海', 'Drei Meere'), how: T('让小叶子船漂到北海、波罗的海和黑海', 'Das Blattboot bis in Nordsee, Ostsee und Schwarzes Meer treiben lassen'), ok: (s) => ['北海', '波罗的海', '黑海'].every((x) => s.games.seas.includes(x)) },
+  { id: 't:points', icon: '🌟', tier: 'gold', name: T('小扫飞完全程', 'Besis ganze Reise'), how: T('一起得到 900 分', 'Zusammen 900 Punkte sammeln'), ok: (s) => total(s.games) >= 900 },
 ];
 
 /** Show a cheer for trophies that are new since the last look. */
@@ -138,6 +145,8 @@ export async function openCollection(ctx: CollectionCtx) {
     <h3>📕 魔法书 · Zauberbuch</h3>
     <div class="col-pages">${[1, 2, 3, 4, 5].map((p) => `<button class="col-page ${s.pages.includes(p) ? 'on' : ''}" data-page="${p}">
       <span>${s.pages.includes(p) ? PAGE_ICON[p] : '❔'}</span><b>${esc(PAGES[p].zh)}</b><small>${esc(PAGES[p].de)}</small></button>`).join('')}</div>
+    <h3>⭐ 积分牌 · Punktetafel</h3>
+    ${boardHtml(s.games, ctx.lang())}
     <h3>🏆 成就 · Erfolge</h3>
     <div class="col-trophies">${TROPHIES.map((t) => {
       const ok = t.ok(s);
@@ -152,6 +161,7 @@ export async function openCollection(ctx: CollectionCtx) {
       <div class="col-tales">${ofKind(k).map(tile).join('')}</div>`).join('')}
   </div>`;
   const close = () => { m.hidden = true; };
+  wireBoard(m, s.games, ctx.lang());
   m.querySelector<HTMLButtonElement>('.card-close')!.onclick = close;
   m.onclick = (e) => { if (e.target === m) close(); };
   const SAY: Record<string, Bi> = {

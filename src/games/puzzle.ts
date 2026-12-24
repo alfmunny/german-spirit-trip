@@ -73,7 +73,7 @@ export const PUZZLE: GameDef = {
         c.score(c.small ? 4 : 2, { x: tx - root.left, y: ty - root.top });
         const s = st(id), cap = CITIES.find((q) => q.id === s.capital)!;
         const [px, py] = project(cap.at);
-        names.insertAdjacentHTML('beforeend', `<circle cx="${px}" cy="${py}" r="13"/><text x="${px}" y="${py + 52}">${esc(cap.name[c.lang])}</text>`);
+        names.insertAdjacentHTML('beforeend', `<circle cx="${px}" cy="${py}" r="13"/><text x="${px}" y="${py + (id === 'he' || id === 'be' ? -24 : 52)}">${esc(cap.name[c.lang])}</text>`);
         slots[slots.indexOf(id)] = undefined; fill();
         const same = cap.name.zh === s.name.zh;
         void c.say(same ? T(`${s.name.zh}！它是一座城市，也是一个州。`, `${s.name.de}! Eine Stadt und zugleich ein Bundesland.`) : T(`${s.name.zh}，州府是${cap.name.zh}。`, `${s.name.de}, Hauptstadt ${cap.name.de}.`)).then(() => { if (alive && !slots.some(Boolean) && !timer) done(); });

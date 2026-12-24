@@ -119,8 +119,8 @@
 .mm-back { background: repeating-linear-gradient(45deg, #b8527f 0 16px, #c4628d 16px 32px); font-size: 54px; box-shadow: inset 0 0 0 6px #fff, 0 3px 10px rgba(60, 45, 20, .2); }
 .mm-front { transform: rotateY(180deg); background: #fff; box-shadow: inset 0 0 0 4px #eadfc6; padding: 8px; font-size: 18px; line-height: 1.2; }
 .mm-card.done .mm-front { background: #eaf7e4; box-shadow: inset 0 0 0 5px #5cb270; }
-.mm-fig { flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; }
-.mm-fig .figure { width: 100%; height: 100%; }
+.mm-fig { position: relative; flex: 1; min-height: 0; width: 100%; }
+.mm-fig .figure { position: absolute; inset: 0; width: 100%; height: 100%; }
 .mm-pic { font-size: clamp(48px, 9vmin, 84px); line-height: 1.2; }
 
 /* music */
