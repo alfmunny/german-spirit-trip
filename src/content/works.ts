@@ -275,4 +275,48 @@ export const WORKS: Tale[] = [
       s('❓', '小扫想问你：你有没有和你不一样的好朋友？他们哪里和你不一样？', 'Besi fragt: Hast du Freunde, die anders sind als du? Was ist anders?'),
     ],
   },
+  // ------------------------------------------------------------------ Lessing: Fabeln
+  {
+    id: 'tale:lessing-fabeln', kind: 'work',
+    title: T('莱辛的动物寓言', 'Lessings Fabeln'),
+    places: [],
+    person: 'person:lessing',
+    source: T('莱辛《寓言》，1759 年，小扫的儿童版', 'Lessing, „Fabeln“, 1759, für Kinder erzählt'),
+    note: 'Five of Lessing\'s prose fables retold. Softened: in Lessing\'s "Der Rabe und der Fuchs" the meat is poisoned and the fox dies; here the meat is spoiled and the fox only gets a tummy ache.',
+    scenes: [
+      s('🦊', '莱辛写了很多很短的动物故事，叫“寓言”。每个小故事里，都藏着一个道理。小扫给你讲五个！', 'Lessing schrieb viele kurze Tiergeschichten, Fabeln. In jeder steckt eine Lehre. Besi erzählt dir fünf!'),
+      // 1 Rabe und Fuchs
+      s('🐦‍⬛', '第一个：乌鸦和狐狸。一只乌鸦叼着一块肉，飞到一棵老橡树上。', 'Die erste: Der Rabe und der Fuchs. Ein Rabe trug ein Stück Fleisch auf eine alte Eiche.'),
+      s('🦊', '一只狐狸走过来，看见了那块肉，口水都流出来了。', 'Ein Fuchs kam vorbei, sah das Fleisch, und ihm lief das Wasser im Mund zusammen.'),
+      s('🗣️', '狐狸抬起头说：“你好呀，了不起的大鸟！你一定是天神身边那只最威风的大鹰吧？”', 'Der Fuchs rief hinauf: „Sei gegrüßt, du herrlicher Vogel! Bist du nicht der Adler des Göttervaters?“'),
+      s('😊', '乌鸦听了，心里美滋滋的：原来我这么了不起呀！', 'Der Rabe freute sich: So prächtig bin ich also!'),
+      s('🥩', '它想表现得大方一点，就把肉丢给了狐狸。', 'Großzügig ließ er dem Fuchs das Fleisch hinunterfallen.'),
+      s('🤢', '狐狸叼着肉，开开心心地跑了。可是那块肉已经坏了，狐狸吃完肚子疼了好几天。', 'Der Fuchs lief froh davon. Doch das Fleisch war verdorben, und er hatte tagelang Bauchweh.'),
+      s('💡', '莱辛说：说好听话骗别人的人，最后自己也会吃亏。小扫说：别人夸你的时候，也要想一想哦。', 'Lessing sagt: Wer mit Schmeicheleien lügt, schadet am Ende sich selbst. Besi sagt: Wenn dich jemand lobt, denk trotzdem nach.'),
+      // 2 Eiche und Schwein
+      s('🌳', '第二个：橡树和猪。一头猪在一棵大橡树下面，吃掉在地上的橡子，吃得饱饱的。', 'Die zweite: Die Eiche und das Schwein. Ein Schwein fraß sich unter einer Eiche an den Eicheln satt.'),
+      s('🐷', '它一边吃，一边用鼻子拱地，一次也没有抬头看一看。', 'Es wühlte und schmatzte und sah kein einziges Mal nach oben.'),
+      s('🐦', '树上的小鸟问：“你吃了这么多好吃的橡子，你知道它们是从哪里来的吗？”', 'Ein Vogel fragte: „Du isst so viele Eicheln. Weißt du, woher sie kommen?“'),
+      s('🙄', '猪说：“我才不管呢，它们自己从天上掉下来的！”', 'Das Schwein grunzte: „Das ist mir egal, sie fallen eben herunter!“'),
+      s('🌳', '大橡树轻轻地叹气：这些橡子，都是我结出来的呀。', 'Die Eiche seufzte leise: Die Eicheln sind doch von mir.'),
+      s('💡', '小扫说：吃到好东西的时候，要记得是谁给我们的，说一声“谢谢”。', 'Besi sagt: Wenn wir etwas Gutes bekommen, denken wir daran, von wem es kommt, und sagen danke.'),
+      // 3 Esel und Jagdpferd
+      s('🫏', '第三个：驴子和猎马。一头驴子对一匹跑得飞快的猎马说：“我们来比赛跑步吧！”', 'Die dritte: Der Esel und das Jagdpferd. Ein Esel forderte ein schnelles Jagdpferd zum Wettlauf heraus.'),
+      s('🐎', '比赛开始了，猎马嗖地一下就跑远了，驴子落得远远的。', 'Das Pferd war im Nu weit vorn, der Esel weit hinten.'),
+      s('😤', '驴子说：“不算不算！我的脚上扎了一根刺，所以才跑不快！”', 'Der Esel rief: „Das gilt nicht! Ich hatte einen Dorn im Fuß!“'),
+      s('💡', '小扫说：输了没关系，可是不要找借口。承认“别人跑得比我快”，也是一种勇敢。', 'Besi sagt: Verlieren ist nicht schlimm, aber Ausreden helfen nicht. Zu sagen „der andere war schneller“ ist auch mutig.'),
+      // 4 Besitzer des Bogens
+      s('🏹', '第四个：弓的主人。一个人有一把很好的弓，又结实又好用，可是看起来很普通。', 'Die vierte: Der Besitzer des Bogens. Ein Mann hatte einen guten, starken Bogen, aber er sah schlicht aus.'),
+      s('🎨', '他想：要是弓上刻满漂亮的花纹就好了！他请工匠在弓上刻了一整幅打猎的图画。', 'Er dachte: Er soll schöner sein! Er ließ ein ganzes Jagdbild hineinschnitzen.'),
+      s('😃', '弓变得好漂亮！他高高兴兴地拉开弓，想试一试……', 'Wie schön er nun war! Froh spannte er ihn …'),
+      s('💥', '咔嚓！弓断了。原来刻了太多花纹，木头变薄了。', 'Krach! Der Bogen brach. Das viele Schnitzen hatte das Holz zu dünn gemacht.'),
+      s('💡', '小扫说：好看很好，可是有用、结实更重要。', 'Besi sagt: Schön ist gut, aber stark und nützlich ist wichtiger.'),
+      // 5 Sperlinge
+      s('⛪', '第五个：麻雀。一座老教堂的墙上有很多小洞，麻雀们就在洞里做窝。', 'Die fünfte: Die Sperlinge. In den Löchern einer alten Kirche wohnten viele Spatzen.'),
+      s('🔨', '后来人们把教堂修好了，又漂亮又结实，小洞也都补上了。', 'Dann wurde die Kirche schön ausgebessert, und alle Löcher waren zu.'),
+      s('🐦', '麻雀们飞回来，找不到窝了，就生气地说：“这座房子有什么用！走，我们不要它了！”', 'Die Spatzen fanden ihre Nester nicht mehr und schimpften: „Was taugt dieses Haus! Wir verlassen es!“'),
+      s('💡', '小扫说：只想着自己方不方便，就看不到别人做的好事了。', 'Besi sagt: Wer nur an sich denkt, sieht nicht, was andere Gutes getan haben.'),
+      s('❓', '小扫想问你：这五个故事里，你最喜欢哪一个？你能编一个自己的动物寓言吗？', 'Besi fragt: Welche der fünf Fabeln magst du am liebsten? Kannst du dir selbst eine ausdenken?'),
+    ],
+  },
 ];

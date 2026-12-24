@@ -139,7 +139,7 @@ export const CHARACTERS: Character[] = [
     life: T('莱辛在布伦瑞克旁边的沃尔芬比特尔管一座很大的图书馆，他最喜欢问“为什么”，也喜欢和别人讨论。他写了很多短短的动物寓言，还写了一个故事告诉大家：不同的人要互相尊重。他死后葬在布伦瑞克。',
             'Lessing leitete die große Bibliothek in Wolfenbüttel bei Braunschweig. Er fragte gern „warum“ und schrieb kurze Tierfabeln. Er liegt in Braunschweig begraben.'),
     works: [
-      { title: T('乌鸦和狐狸（莱辛的寓言）', 'Der Rabe und der Fuchs'),
+      { title: T('莱辛的动物寓言（乌鸦和狐狸等）', 'Fabeln: Der Rabe und der Fuchs u. a.'), year: 1759, tale: 'tale:lessing-fabeln',
         retelling: T('乌鸦嘴里叼着一块肉。狐狸想要，就拼命夸乌鸦：“你真了不起！”乌鸦一高兴，张嘴说话，肉就掉了。莱辛说：别因为别人夸你，就忘了想一想。',
                         'Der Fuchs lobt den Raben, bis der sein Stück Fleisch fallen lässt. Lass dich vom Lob nicht dumm machen.') },
       { title: T('智者纳坦：三枚戒指', 'Nathan der Weise: die Ringparabel'), year: 1779, tale: 'tale:ringparabel',
