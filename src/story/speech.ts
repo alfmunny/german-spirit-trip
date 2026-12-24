@@ -13,6 +13,22 @@ if (synth) {
   load();
   synth.addEventListener?.('voiceschanged', load);
 }
+/** Chrome fills the voice list a moment after the page loads. Speaking before that lets the
+ *  browser fall back to its default (English) voice, which reads Chinese as pinyin-like noise.
+ *  So the first sentence waits for the list (at most ~3 s). */
+function voicesReady(): Promise<void> {
+  if (!synth) return Promise.resolve();
+  if (!voices.length) voices = synth.getVoices();
+  if (voices.length) return Promise.resolve();
+  return new Promise((res) => {
+    const t0 = Date.now();
+    const poll = () => {
+      voices = synth.getVoices();
+      if (voices.length || Date.now() - t0 > 3000) res(); else setTimeout(poll, 100);
+    };
+    poll();
+  });
+}
 
 export let muted = false;
 export function setMuted(m: boolean) { muted = m; if (m) stopSpeaking(); }
@@ -41,7 +57,9 @@ function score(v: SpeechSynthesisVoice) {
 }
 export function voicesFor(lang: 'zh' | 'de'): SpeechSynthesisVoice[] {
   const want = lang === 'zh' ? /^(zh[-_]CN|cmn|zh$)/i : /^de([-_]|$)/i;
-  return voices.filter((v) => want.test(v.lang)).sort((a, b) => score(b) - score(a));
+  let pool = voices.filter((v) => want.test(v.lang));
+  if (!pool.length && lang === 'zh') pool = voices.filter((v) => /^zh[-_]TW/i.test(v.lang));   // Mandarin from Taiwan, never Cantonese
+  return pool.sort((a, b) => score(b) - score(a));
 }
 const PREF_KEY = (lang: string) => `voice:${lang}`;
 export function preferredVoice(lang: 'zh' | 'de') {
@@ -81,15 +99,20 @@ export function speak(text: string, lang: 'zh' | 'de', estimateSec: number): Pro
     interruptCurrent = interrupt;
     const timerFinish = () => { clearTimeout(guard); guard = setTimeout(finish, estimateSec * 1000); };
 
-    const webSpeech = () => {
+    const webSpeech = async () => {
+      if (done) return;
+      if (synth && !muted) await voicesReady();
       if (done) return;
       // Guard: never wait much longer than the text should take.
       guard = setTimeout(finish, (estimateSec * 1.8 + 2) * 1000);
       if (!synth || muted) { timerFinish(); return; }
+      const v = pickVoice(lang);
+      // Never hand Chinese (or German) text to a voice of another language: if the device
+      // has no voice for it, stay silent and let the subtitles carry the sentence.
+      if (!v && voices.length) { console.warn(`[speech] no ${lang} voice on this device`); timerFinish(); return; }
       try {
         const u = new SpeechSynthesisUtterance(text);
         u.lang = lang === 'zh' ? 'zh-CN' : 'de-DE';
-        const v = pickVoice(lang);
         if (v) u.voice = v;
         u.rate = lang === 'zh' ? 0.95 : 0.9;
         u.pitch = 1.1;
@@ -107,14 +130,14 @@ export function speak(text: string, lang: 'zh' | 'de', estimateSec: number): Pro
 
     // 1) A pre-generated natural voice clip for exactly this sentence; 2) the iPad voice.
     const url = !muted ? clipUrl(lang, text) : null;
-    if (!url) { webSpeech(); return; }
+    if (!url) { void webSpeech(); return; }
     synth?.cancel();
     audioEl ??= new Audio();
     const a = audioEl;
     a.onended = () => { if (interruptCurrent === interrupt) finish(); };
-    a.onerror = () => { if (interruptCurrent === interrupt) webSpeech(); };   // missing file → iPad voice
+    a.onerror = () => { if (interruptCurrent === interrupt) void webSpeech(); };   // missing file → iPad voice
     a.src = url;
-    a.play().catch(() => { if (interruptCurrent === interrupt) webSpeech(); });
+    a.play().catch(() => { if (interruptCurrent === interrupt) void webSpeech(); });
   });
 }
 
