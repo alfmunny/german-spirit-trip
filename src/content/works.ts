@@ -190,4 +190,55 @@ export const WORKS: Tale[] = [
       s('❓', '小扫想问你：今天，你可以和谁分享一点东西呢？', 'Besi fragt: Mit wem kannst du heute etwas teilen?'),
     ],
   },
+  // ------------------------------------------------------------------ Busch: Max und Moritz
+  {
+    id: 'tale:maxmoritz', kind: 'work',
+    title: T('马克斯和莫里茨', 'Max und Moritz'),
+    places: [],
+    person: 'person:busch',
+    source: T('威廉·布施，1865 年，慕尼黑', 'Wilhelm Busch, 1865, München'),
+    note: 'Gentle retelling. In the original the hens die, the teacher is hurt and at the end the boys are ground in the mill. Here the hens get free, the teacher is only sooty, and at the end the boys are caught, say sorry and help mend everything. Quoted lines are Busch\'s original German (public domain). Every prank ends with Besi saying how the other person felt.',
+    scenes: [
+      s('✏️', '这是威廉·布施画的一本小书，讲两个调皮男孩的故事。书一开头是这样写的：', 'Dieses Büchlein hat Wilhelm Busch gezeichnet. Es beginnt so:'),
+      s('📜', '“Ach, was muss man oft von bösen Kindern hören oder lesen! Wie zum Beispiel hier von diesen, welche Max und Moritz hießen.”', '„Ach, was muss man oft von bösen Kindern hören oder lesen! Wie zum Beispiel hier von diesen, welche Max und Moritz hießen.“'),
+      s('👦', '马克斯和莫里茨，一个头发黑黑的，一个头发翘翘的。他们从来不听话，整天想着恶作剧。', 'Max und Moritz, der eine mit dunklem Haar, der andre mit einer Locke, hörten nie und dachten nur an Streiche.'),
+      // 1
+      s('🐔', '第一个恶作剧：寡妇博尔特奶奶养了三只母鸡和一只公鸡，她最爱它们了。', 'Der erste Streich: Die Witwe Bolte hatte drei Hühner und einen Hahn, die sie sehr liebte.'),
+      s('🍞', '两个坏小子把几块面包绑在线上，丢进院子。鸡们一抢面包，线就缠在一起，缠到了树枝上！', 'Die Jungen banden Brotstücke an Fäden. Die Hühner pickten, verhedderten sich und hingen fest am Ast!'),
+      s('😱', '博尔特奶奶跑出来，赶快拿剪刀把线剪断，抱住她的鸡，心疼得直掉眼泪。', 'Witwe Bolte lief herbei, schnitt die Fäden durch und drückte ihre Hühner an sich. Sie weinte vor Schreck.'),
+      s('💬', '小扫说：博尔特奶奶好害怕呀。恶作剧会让别人难过。', 'Besi sagt: Witwe Bolte hatte große Angst. Streiche machen andere traurig.'),
+      s('➡️', '“Dieses war der erste Streich, doch der zweite folgt sogleich.” 这是第一个，第二个马上就来！', '„Dieses war der erste Streich, doch der zweite folgt sogleich.“'),
+      // 2
+      s('🍗', '第二个恶作剧：博尔特奶奶烤了香喷喷的鸡，放在锅里，自己下楼去拿酸菜。', 'Der zweite Streich: Witwe Bolte briet Hühner in der Pfanne und ging in den Keller, um Sauerkraut zu holen.'),
+      s('🎣', '两个坏小子爬上屋顶，从烟囱里放下一根钓鱼竿，把烤鸡一只一只钓走了！', 'Die Jungen kletterten aufs Dach und angelten die Hühner mit einer Angel durch den Schornstein!'),
+      s('🐕', '奶奶回来一看，锅里空空的！她还以为是她的小狗偷吃的，冤枉了小狗。', 'Als sie zurückkam, war die Pfanne leer! Sie dachte, ihr Hund war es, und schimpfte mit ihm. Der arme Hund!'),
+      // 3
+      s('🧵', '第三个恶作剧：村里有个裁缝叫伯克，大家的衣服都是他做的。', 'Der dritte Streich: Schneider Böck nähte für alle im Dorf die Kleider.'),
+      s('🪚', '两个坏小子在小河的木桥上偷偷锯了一条缝，然后大喊：“伯克！伯克！快出来！”', 'Die Jungen sägten heimlich in den Steg über dem Bach und riefen: „He, heraus! Du Ziegen-Böck!“'),
+      s('💦', '伯克跑上桥，咔嚓！桥断了，他掉进了冷冷的河里。幸好两只大鹅游过来，把他拉上了岸。', 'Böck lief auf den Steg, krach! Er fiel ins kalte Wasser. Zum Glück zogen ihn zwei Gänse heraus.'),
+      s('🤒', '伯克冻得肚子疼，他的妻子给他用热熨斗暖肚子，才慢慢好了。', 'Böck bekam Bauchweh vor Kälte. Seine Frau wärmte ihn mit einem heißen Bügeleisen, bis es besser wurde.'),
+      // 4
+      s('👨‍🏫', '第四个恶作剧：伦佩尔老师是个好老师，他每天晚上最爱抽他的烟斗。', 'Der vierte Streich: Lehrer Lämpel war ein guter Lehrer und rauchte abends gern seine Pfeife.'),
+      s('💥', '两个坏小子趁老师去教堂弹琴，往烟斗里塞了火药。老师回来一点烟斗，“砰”的一声！', 'Während er in der Kirche Orgel spielte, stopften sie Pulver in die Pfeife. Er zündete sie an, und rums!'),
+      s('😵', '老师的脸被熏得黑黑的，头发也乱糟糟的。他吓了一大跳，好几天都没法抽烟斗了。', 'Sein Gesicht war schwarz vom Ruß, die Haare zerzaust. Er erschrak sehr.'),
+      s('⚠️', '小扫说：火药特别危险，小朋友千万不能碰火，也不能拿火开玩笑！', 'Besi sagt: Pulver ist sehr gefährlich. Mit Feuer spielt man nie, auch nicht im Spaß!'),
+      // 5
+      s('🪲', '第五个恶作剧：他们抓了好多金龟子，偷偷放进弗里茨叔叔的被子里。', 'Der fünfte Streich: Sie sammelten Maikäfer und steckten sie Onkel Fritz ins Bett.'),
+      s('🛏️', '弗里茨叔叔刚躺下，金龟子就在他脸上、鼻子上爬来爬去！他跳起来，一只一只把它们捉走，忙了大半夜。', 'Kaum lag Onkel Fritz im Bett, krabbelten sie über Nase und Gesicht! Er sprang auf und fing sie alle, die halbe Nacht lang.'),
+      // 6
+      s('🥨', '第六个恶作剧：复活节前，面包师傅烤了好多点心。两个坏小子想从烟囱爬进去偷吃。', 'Der sechste Streich: Vor Ostern backte der Bäcker süße Sachen. Die Jungen kletterten durch den Schornstein, um zu naschen.'),
+      s('🫓', '扑通！他们掉进了面粉箱，又掉进了面团里，变成了两个白白软软的大面团！', 'Plumps! Sie fielen in die Mehlkiste und dann in den Teig und sahen aus wie zwei große Teigklöße!'),
+      s('🔥', '面包师傅把他们当成面包，放进烤炉旁边。还好他们赶紧啃出一条路，从面壳里钻了出来，跑掉了。', 'Der Bäcker hielt sie für Brot. Aber sie knabberten sich frei und liefen davon.'),
+      // 7
+      s('🌾', '第七个，也是最后一个恶作剧：他们在农夫梅克的粮食口袋上割了小口子，麦子哗哗地流了一地。', 'Der letzte Streich: Sie schnitten Löcher in Bauer Meckes Kornsäcke, und das Korn rieselte heraus.'),
+      s('🧺', '可是这一次，农夫梅克看见了！他一把抓住两个坏小子，把他们装进了口袋里。', 'Aber diesmal sah Bauer Mecke sie! Er packte die beiden und steckte sie in seinen Sack.'),
+      s('🏘️', '梅克把口袋扛到村子中间。博尔特奶奶来了，伯克裁缝来了，伦佩尔老师和弗里茨叔叔也来了。', 'Er trug den Sack in die Dorfmitte. Witwe Bolte kam, Schneider Böck, Lehrer Lämpel und Onkel Fritz.'),
+      s('😔', '马克斯和莫里茨从口袋里探出头，看见大家难过、生气的脸。他们第一次觉得：哎呀，我们做得真不对。', 'Max und Moritz schauten heraus und sahen die traurigen, ärgerlichen Gesichter. Zum ersten Mal dachten sie: Das war wirklich nicht recht.'),
+      s('🙇', '他们小声说：“对不起。”', 'Ganz leise sagten sie: „Entschuldigung.“'),
+      s('🔨', '从那天起，他们帮伯克修桥，帮奶奶喂鸡，帮梅克扫麦子，还给老师买了一个新烟斗。', 'Danach halfen sie, den Steg zu reparieren, die Hühner zu füttern, das Korn zusammenzufegen, und schenkten dem Lehrer eine neue Pfeife.'),
+      s('😊', '村子里的人慢慢原谅了他们。', 'Langsam verziehen ihnen die Leute im Dorf.'),
+      s('📖', '小扫悄悄告诉你：布施原来的书里，结局可没有这么好。这是小扫讲给小朋友的版本。', 'Besi verrät dir: In Buschs Buch geht es nicht so gut aus. Dies ist Besis Fassung für Kinder.'),
+      s('❓', '小扫想问你：开玩笑和恶作剧有什么不一样呢？什么样的玩笑，大家都会笑？', 'Besi fragt: Was ist der Unterschied zwischen einem Spaß und einem gemeinen Streich? Bei welchem Spaß lachen alle mit?'),
+    ],
+  },
 ];

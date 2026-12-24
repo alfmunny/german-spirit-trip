@@ -118,14 +118,14 @@ export const CHARACTERS: Character[] = [
     note: 'Hameln (Rattenfänger) is in their "Deutsche Sagen"; tell only the rats part, not the lost children.',
   },
   {
-    id: 'person:busch', name: T('威廉·布施', 'Wilhelm Busch'), years: '1832–1908', icon: '✏️',
+    id: 'person:busch', lifeTale: 'life:busch', name: T('威廉·布施', 'Wilhelm Busch'), years: '1832–1908', icon: '✏️',
     places: ['city:hannover'],
     role: T('画漫画的诗人，汉诺威附近长大。他用画帮小扫记住童话之页。', 'Zeichner und Dichter aus der Nähe von Hannover.'),
     appears: [{ chapter: 3, how: T('汉诺威的彩蛋人物：点他会讲马克斯和莫里茨的恶作剧。', 'Extra-Figur in Hannover.') }],
     life: T('布施在汉诺威旁边的小村子长大。他又会画画又会写押韵的诗，被叫做“德国漫画的爷爷”。汉诺威有一座博物馆专门展览漫画和他的画。',
             'Busch wuchs in einem Dorf bei Hannover auf. Er zeichnete und reimte und gilt als Großvater des Comics.'),
     works: [
-      { title: T('马克斯和莫里茨', 'Max und Moritz'), year: 1865,
+      { title: T('马克斯和莫里茨', 'Max und Moritz'), year: 1865, tale: 'tale:maxmoritz',
         retelling: T('马克斯和莫里茨是两个特别调皮的男孩。他们偷吃了寡妇家烤好的鸡，还把老师的烟斗里塞了火药。每次恶作剧都会被发现，大家都很生气。故事告诉我们：恶作剧会让别人难过。',
                         'Max und Moritz spielen allen Streiche. Am Ende merken alle: Streiche machen andere traurig.') },
     ],
