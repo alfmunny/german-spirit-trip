@@ -11,12 +11,12 @@ import type { MapView } from '../map/MapView';
 import { project } from '../map/projection';
 import { speak, stopSpeaking } from '../story/speech';
 import { HISTORY_FIGURES } from './historyFigures';
-import { CHARACTERS } from '../content/characters';
 import * as history from '../content/history';
 import { CRAYONS, type Actor, type Art, type FilmLight, type FilmLink, type HistoryStep, type Spot } from '../content/history';
 import * as arts from '../content/artHistory';
 import { ART_FIGURES } from './artFigures';
 import { playTune, stopMusic, tuneSeconds, unlockMusic } from './musicBox';
+import { CHARACTERS } from '../content/characters';
 import type { Bi, LonLat } from '../content/types';
 
 type Lang = 'zh' | 'de';
@@ -101,6 +101,8 @@ export function openHistoryFilm(map: MapView, startLang: Lang = 'zh', closeCard:
   const { steps: HISTORY, chapters: CHAPTERS, places: PLACES, people: PEOPLE, figures: FIGURES, regions: REGIONS } = film, COLOURING = film.colouring ?? [];
   const xy = (s: Spot): [number, number] => project(typeof s === 'string' ? PLACES[s].at : s);
   const PLANS = makePlans(film, xy);
+  /** The person on the characters page who is this actor. */
+  const cardOf = (id: string) => CHARACTERS.find((x) => (film.id === 'arts' ? x.arts : film.id === 'history' ? x.history : undefined) === id);
   const LAST = PLANS.length - 1;
   // Step 0 shows today and flies back, so the time line itself runs from step 1 to the last one (today).
   const START = PLANS[1].t0, SPAN = PLANS[LAST].t0 + PLANS[LAST].len - START;
@@ -466,7 +468,7 @@ export function openHistoryFilm(map: MapView, startLang: Lang = 'zh', closeCard:
     c.hidden = false;
     c.innerHTML = `<button class="card-close" aria-label="关闭">✕</button>${FIGURES[id] ?? `<div class="figure h-big">${PLANS[i].s.actors?.find((a) => a.id === id)?.emoji ?? ''}</div>`}<div class="h-info"><h3>${esc(p.name.zh)} <small>${esc(p.name.de)}</small></h3>
       <p class="h-who1">${esc(p.who[lang])}</p><p class="h-who2">${esc(p.who[lang === 'zh' ? 'de' : 'zh'])}</p>
-      <div class="row"><button class="btn" data-c="read" aria-label="再听一遍">🔊</button><button class="btn" data-c="ask">❓ 问小扫</button>${film.id === 'history' && CHARACTERS.find((x) => x.history === id) ? '<button class="btn" data-c="card">🃏 人物卡</button>' : ''}<button class="btn go" data-c="on">▶ 继续</button></div></div>`;
+      <div class="row"><button class="btn" data-c="read" aria-label="再听一遍">🔊</button><button class="btn" data-c="ask">❓ 问小扫</button>${cardOf(id) ? '<button class="btn" data-c="card">🃏 人物卡</button>' : ''}<button class="btn go" data-c="on">▶ 继续</button></div></div>`;
     const f = c.querySelector('.figure')!;
     const read = () => { f.classList.add('speaking'); say(p.who, lang).then(() => f.classList.remove('speaking')); };
     c.querySelector<HTMLElement>('.card-close')!.onclick = () => { stopSpeaking(); c.hidden = true; };
@@ -476,7 +478,7 @@ export function openHistoryFilm(map: MapView, startLang: Lang = 'zh', closeCard:
     c.querySelector<HTMLElement>('[data-c=on]')!.onclick = () => setPlaying(true);
     const cardBtn = c.querySelector<HTMLElement>('[data-c=card]');
     // The person's card on the characters page; its "⏳" button comes back to this moment.
-    if (cardBtn) cardBtn.onclick = () => { close(); window.dispatchEvent(new CustomEvent('besi:person', { detail: { id: CHARACTERS.find((x) => x.history === id)!.id } })); };
+    if (cardBtn) cardBtn.onclick = () => { close(); window.dispatchEvent(new CustomEvent('besi:person', { detail: { id: cardOf(id)!.id } })); };
     read();
   }
   const hit = (ids: string[], x: number, y: number) => {

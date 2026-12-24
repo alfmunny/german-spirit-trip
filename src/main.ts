@@ -156,7 +156,7 @@ async function boot() {
   $('btn-intro').onclick = () => playIntro();
   $('btn-tour').onclick = () => { if (player.isPlaying) player.pause(); closeCard(); map.stopLeaf(); playTour(map, TOURS[0]); };
   // The past is a layer on this same map (also opened by the layer panel through this event).
-  // detail (from a character card): start where this person appears, and go back to the card afterwards.
+  // detail.actor starts at that person's first moment, detail.back runs after closing (character cards).
   const openPast = (film: 'history' | 'arts') => async (e: Event) => {
     if (player.isPlaying) player.pause();
     activeTour()?.stop(); closeCard(); map.stopLeaf(); map.select(null);
