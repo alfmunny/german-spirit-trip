@@ -76,6 +76,7 @@ export function openAsk(target?: AskTarget, follow?: QA) {
     <div class="ask-out" hidden><div class="ask-q"></div><div class="ask-zh"></div><div class="ask-de"></div>
       <div class="row center"><button class="btn" data-again="zh">🔊 中文</button><button class="btn" data-again="de">🔊 Deutsch</button><button class="btn" data-forget aria-label="删掉这个问题">🗑️</button></div></div>
     <button class="ask-mic"><span>🎤</span><b></b></button>
+    <button class="btn ask-retry" hidden>🔄 再试试直接说话 · Noch mal direkt sprechen</button>
     <form class="ask-type" hidden><textarea rows="2" enterkeyhint="send" aria-label="问题"></textarea><button class="btn go" aria-label="问">➤</button></form>
     <div class="ask-foot"><button class="btn" data-notes>📒 问过的</button><button class="btn" data-type aria-label="家长打字">⌨️</button></div>
   </div>`;
@@ -89,7 +90,8 @@ export function openAsk(target?: AskTarget, follow?: QA) {
   let current: QA | undefined = follow;
 
   const hush = () => { reader.dead = true; stopSpeaking(); reader = new Reader(); };
-  const idle = () => { mic.className = 'ask-mic'; micText.textContent = canListen() ? '按住，说话 · Halten und sprechen' : '点这里，再点键盘上的 🎤 说话'; };
+  const retry = $<HTMLButtonElement>('.ask-retry');
+  const idle = () => { retry.hidden = canListen() || !hasRecognition; mic.className = 'ask-mic'; micText.textContent = canListen() ? '按住，说话 · Halten und sprechen' : '点这里，再点键盘上的 🎤 说话'; };
   const close = () => { run++; talk?.cancel(); talk = null; hush(); clearTimeout(autoSend); layer.remove(); if (closeOpen === close) closeOpen = null; };
   closeOpen = close;
   const show = (q: string, a: Bi) => {
@@ -127,12 +129,16 @@ export function openAsk(target?: AskTarget, follow?: QA) {
 
   // ---- speak the question: hold and let go, or tap once to start and once to stop ----
   let pressedAt = 0;
+  let askTimer = 0, over = false;     // over: listening ended while the finger was still down
   const begin = () => {
-    hush(); run++;
+    hush(); run++; clearTimeout(askTimer); over = false;
     mic.className = 'ask-mic wait'; micText.textContent = '等一下……';
     let t: Listening;
+    // Still not listening: the iPad is asking a parent for permission. Letting go of the button is fine then.
+    askTimer = window.setTimeout(() => { if (talk === t && !t.ready) micText.textContent = '请爸爸妈妈点“允许” · Bitte „Erlauben“ antippen'; }, 1200);
     t = listen(langNow(), (text) => { if (talk === t) micText.textContent = text; },
-      () => { if (talk === t) { mic.className = 'ask-mic on'; micText.textContent = '小扫在听……'; } });
+      () => { if (talk === t) { mic.className = 'ask-mic on'; micText.textContent = pressedAt ? '小扫在听……' : '小扫在听……说完点一下 · Fertig? Antippen'; } },
+      () => { if (talk !== t) return; if (pressedAt) over = true; else void finish(); });
     talk = t;
   };
   const finish = async () => {
@@ -145,6 +151,7 @@ export function openAsk(target?: AskTarget, follow?: QA) {
     idle();
     if (heard.text) { void ask('free', heard.text, heard.audio); return; }
     if (!canListen()) { typing(true); reader.add('点一下框框，再点键盘上的话筒，就可以说话啦。', 'zh'); return; }
+    if (heard.error === 'not-allowed' || heard.error === 'service-not-allowed') { reader.add('小扫还听不到。请爸爸妈妈允许用麦克风，再按一次。', 'zh'); return; }
     reader.add(langNow() === 'zh' ? '小扫没听清，再说一次好吗？' : 'Das habe ich nicht verstanden. Sag es bitte noch einmal!', langNow());
   };
   mic.addEventListener('pointerdown', (e) => {
@@ -155,11 +162,18 @@ export function openAsk(target?: AskTarget, follow?: QA) {
     try { mic.setPointerCapture(e.pointerId); } catch { /* mouse gone */ }
     begin();
   });
-  const up = () => { if (pressedAt && Date.now() - pressedAt > 500) void finish(); pressedAt = 0; };
+  const up = () => {
+    const held = pressedAt && Date.now() - pressedAt > 500;
+    pressedAt = 0;
+    // Let go before it listens (the "allow?" question took the finger away): keep waiting, a tap ends it.
+    if (held && talk?.ready) void finish();
+    else if (talk && over) void finish();
+  };
   mic.addEventListener('pointerup', up);
   mic.addEventListener('pointercancel', up);
   mic.addEventListener('contextmenu', (e) => e.preventDefault());
   mic.onclick = () => { if (!canListen()) typing(true); };
+  retry.onclick = () => { hush(); clearTimeout(autoSend); retryListening(); form.hidden = true; ta.blur(); idle(); reader.add('好，按住黄色的按钮，跟小扫说话吧。', 'zh'); };
 
   // ---- keyboard: dictation for the child (sends itself after a pause), typing for parents ----
   let autoSend = 0, dictation = false;

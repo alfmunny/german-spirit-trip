@@ -534,3 +534,5 @@ body:has(.games) #btn-ask, body:has(.games) #btn-notes { display: none; }
 .go-btn { min-height: 52px; text-align: left; } .go-btn small { display: block; font-size: 12px; opacity: .65; }
 .sea-btn { background: #dff0fa; }
 .card-close { min-width: 48px; min-height: 48px; }
+.ask-retry { min-height: 52px; align-self: center; }
+.ask-retry[hidden] { display: none; }
