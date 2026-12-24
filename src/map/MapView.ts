@@ -494,23 +494,23 @@ export class MapView {
     // Names of the big cities keep their place: icons move out of their way.
     for (const l of this.labels) {
       const f = l.feature ? this.features.get(l.feature) : undefined;
-      if (!l.text.visible || f?.kind !== 'city' || (f.data as { rank: number }).rank > 2) continue;
+      if (!l.text.visible || f?.kind !== 'city' || (f.data as { rank: number }).rank > 1) continue;
       const w = l.text.width * s, h = l.text.height * s, cx = (l.x + l.ox * m / s) * s, cy = (l.y + l.oy * m / s) * s;
       rects.push({ x0: cx - w / 2, y0: cy, x1: cx + w / 2, y1: cy + h });
     }
-    const items: { id: string; node: Container; rank: number; r: number }[] = [];
+    const items: { id: string; node: Container; rank: number; r: number; fixed: boolean }[] = [];
     for (const [id, node] of this.pointNodes) {
       const f = this.features.get(id)!;
       node.position.set(...f.at!);
       if (!node.visible) continue;
       if (f.kind === 'city') {
-        const rank = (f.data as { rank: number }).rank;
-        placed.push({ x: f.at![0] * s, y: f.at![1] * s, r: (rank === 1 ? 14 : 7) * m });
+        // Only the big ring markers of our own stops push icons away; a small city dot may sit under an icon.
+        if ((f.data as { rank: number }).rank === 1) placed.push({ x: f.at![0] * s, y: f.at![1] * s, r: 14 * m });
         continue;
       }
       const forced = this.lit.has(id) || this.visited.has(id) || this.selected === id;
       const rank = (forced ? 1000 : 0) + (f.kind === 'poi' ? 400 - this.tierOf(id) * 100 + (this.tales.has(id) ? 20 : 0) : f.kind === 'peak' ? 50 : 40);
-      items.push({ id, node, rank, r: Number(node.label) * 0.62 * m });
+      items.push({ id, node, rank, r: Number(node.label) * 0.62 * m, fixed: f.kind !== 'poi' });
     }
     items.sort((a, b) => b.rank - a.rank);
     const dirs: [number, number][] = [[1, 0], [-1, 0], [0.7, -0.75], [-0.7, -0.75], [0.7, 0.75], [-0.7, 0.75], [0, -1], [0, 1]];
@@ -518,20 +518,25 @@ export class MapView {
       const f = this.features.get(it.id)!;
       const x0 = f.at![0] * s, y0 = f.at![1] * s;
       let spot: [number, number] | undefined = free(x0, y0, it.r) ? [x0, y0] : undefined;
-      // Zoomed out: no moving at all (a crowded icon simply waits); zoomed in: room to spread out.
+      // Water drops (confluences) and peaks belong exactly where they are: never moved, never a line;
+      // if there is no room they wait for more zoom. Places move only as far as needed, and only
+      // when zoomed in enough; every zoom starts again from the true spots.
       const z = this.zoom;
-      for (const ring of z < 1.3 ? [] : z < 2 ? [2.2] : [2.2, 3.6, 5]) {
+      const tier = this.tierOf(it.id);
+      // Less important places don't get pushed around: they simply wait until there is room.
+      const rings = it.fixed || z < 1.3 || (tier >= 2 && z < 2.5) || (tier === 3 && z < 4) ? [] : z < 2.5 ? [1.2] : [1.2, 2.2, 3.6, 5];
+      for (const ring of rings) {
         if (spot) break;
         for (const [dx, dy] of dirs) {
           const x = x0 + dx * it.r * ring, y = y0 + dy * it.r * ring;
           if (free(x, y, it.r)) { spot = [x, y]; break; }
         }
       }
-      if (!spot && it.rank >= 1000) spot = [x0 + it.r * 2.2, y0];
+      if (!spot && it.rank >= 1000) spot = it.fixed ? [x0, y0] : [x0 + it.r * 2.2, y0];
       if (!spot) { it.node.visible = false; continue; }
       placed.push({ x: spot[0], y: spot[1], r: it.r });
       it.node.position.set(spot[0] / s, spot[1] / s);
-      if (spot[0] !== x0 || spot[1] !== y0) {
+      if (Math.hypot(spot[0] - x0, spot[1] - y0) > it.r * 1.5) {
         g.moveTo(x0 / s, y0 / s).lineTo(spot[0] / s, spot[1] / s).stroke({ width: 1.6 / s, color: 0x8a7a5c, alpha: 0.8 });
         g.circle(x0 / s, y0 / s, 3 / s).fill({ color: 0x8a7a5c });
       }
