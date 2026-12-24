@@ -19,7 +19,7 @@ import * as pc from 'polyclip-ts';
 const RAW = 'data/raw';
 const OUT = 'src/data/history.json';
 const BASE = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/';
-const VIEW = [-7, 40.5, 31, 59.5];
+const VIEW = [-11, 37.5, 40, 62.5];
 
 async function load(name) {
   const file = path.join(RAW, name + '.geojson');
@@ -120,7 +120,7 @@ const S = {};
 const SID = { 'DE-BW': 'bw', 'DE-BY': 'by', 'DE-BE': 'be', 'DE-BB': 'bb', 'DE-HB': 'hb', 'DE-HH': 'hh', 'DE-HE': 'he', 'DE-MV': 'mv', 'DE-NI': 'ni', 'DE-NW': 'nw', 'DE-RP': 'rp', 'DE-SL': 'sl', 'DE-SN': 'sn', 'DE-ST': 'st', 'DE-SH': 'sh', 'DE-TH': 'th' };
 for (const [i, id] of Object.entries(SID)) S[id] = iso(i);
 const DE = country('DEU'), NL = country('NLD'), BE = country('BEL'), LU = country('LUX'), CH = country('CHE', 'LIE'), AT = country('AUT'), CZ = country('CZE'), SI = country('SVN');
-const land = pick(() => true);
+const land = pick((c) => c !== 'TUR');
 const alsace = iso('FR-67', 'FR-68'), moselle = iso('FR-57');
 const lorraine = iso('FR-57', 'FR-54', 'FR-55', 'FR-88');
 const comte = iso('FR-25', 'FR-39', 'FR-70', 'FR-90');
@@ -307,7 +307,8 @@ for (const [id, mp] of Object.entries(R)) {
   const rings = encode(id.length < 5 ? mp : I(mp, viewPoly), id.startsWith('s_') ? 40 : 250);
   regions[id] = { b: box2(rings), r: rings };
 }
-const RIVERS = { rhein: rheinFull, donau, elbe: elbeAll, saale, weser: join(['Weser'], [9.65, 51.42]), main: join(['Main'], [11.4, 50.1]), mosel: join(['Mosel', 'Moselle'], [6.9, 47.9]), oder: join(['Oder', 'Odra'], [17.6, 49.7]), weichsel: join(['Vistula'], [18.88, 49.64]), neckar: join(['Neckar'], [8.5, 48.05]), seine: join(['Seine'], [4.7, 47.5]), rhone: join(['Rhône'], [8.38, 46.58]), po: join(['Po'], [7.1, 44.7]) };
+// Only rivers that the main map doesn't draw.
+const RIVERS = { donau: donau.filter(([x]) => x > 17.2), weichsel: join(['Vistula'], [18.88, 49.64]), seine: join(['Seine'], [4.7, 47.5]), rhone: join(['Rhône'], [8.38, 46.58]), po: join(['Po'], [7.1, 44.7]) };
 const rivers = {};
 for (const [id, l] of Object.entries(RIVERS)) {
   if (l.length < 2) { console.warn('no river', id); continue; }
@@ -315,6 +316,9 @@ for (const [id, l] of Object.entries(RIVERS)) {
   for (const p of l) { const q = proj(p); if (last && Math.hypot(q[0] - last[0], q[1] - last[1]) < 5) continue; flat.push(Math.round(q[0]), Math.round(q[1])); last = q; }
   rivers[id] = flat;
 }
-fs.writeFileSync(OUT, JSON.stringify({ land: encode(I(land, viewPoly), 60), regions, rivers, patches }));
+// Neighbours that the main map (src/data/map.json) doesn't have: needed when the camera goes wide.
+const have = 'DEU FRA CZE LUX BEL DNK HUN SVK POL AUT ITA CHE NLD LIE HRV SVN'.split(' ');
+const extra = COUNTRIES.filter((c) => !have.includes(c)).map((c) => encode(I(country(c), viewPoly), 250)).filter((r) => r.length);
+fs.writeFileSync(OUT, JSON.stringify({ extra, regions, rivers, patches }));
 console.log('wrote', OUT, (fs.statSync(OUT).size / 1024).toFixed(0) + ' KB', Object.keys(regions).length, 'regions', patches.length, 'patches');
 for (const [k, v] of Object.entries(regions)) if (!v.r.length) console.warn('EMPTY', k);

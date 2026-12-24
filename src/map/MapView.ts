@@ -74,6 +74,37 @@ export class MapView {
   }
   lang: 'zh' | 'de' = 'zh';
   onSelect: (f: MapFeature | null) => void = () => {};
+  /** Gets every tap first (world position); return true to keep it from the map. */
+  onTap?: (x: number, y: number) => boolean;
+
+  // ---------- the past (history time line, ui/historyFilm.ts) ----------
+  /** While the time line is in the past, only our own stops and the big rivers keep their names,
+   *  as fixed points the child knows; `avoid` are the film's own names (world point + size in px). */
+  private past = false;
+  private pastHide = new Set<string>();
+  private pastAvoid: { at: [number, number]; w: number; h: number; dy: number }[] = [];
+  setPast(past: boolean, hide: Set<string> = new Set(), avoid: { at: [number, number]; w: number; h: number; dy: number }[] = []) {
+    this.past = past; this.pastHide = hide; this.pastAvoid = avoid;
+    this.layers.places.alpha = this.layers.labels.alpha = past ? 0.7 : 1;
+    this.layers.route.visible = this.layers.fx.visible = !past;
+    this.onZoom();
+  }
+  /** Containers for the history layer: under the mountains and rivers, and above them. */
+  get historyLayers() { return { under: this.layers.history, over: this.layers.historyTop }; }
+  /** Puts the camera somewhere at once (the film moves it every frame). */
+  setCamera(x: number, y: number, scale: number) {
+    const vp = this.viewport, zoomed = Math.abs(vp.scale.x / scale - 1) > 0.002;
+    if (zoomed) vp.scale.set(scale);
+    vp.moveCenter(x, y);
+    if (zoomed) this.onZoom();
+  }
+  /** Allow zooming out to half of Europe (history), or back to the normal limits. */
+  wideZoom(on: boolean) { this.viewport.clampZoom({ minScale: this.fitScale * (on ? 0.2 : 0.7), maxScale: this.fitScale * 14 }); }
+  private keptInPast(id: string | undefined) {
+    if (!id || this.pastHide.has(id)) return false;
+    const f = this.features.get(id);
+    return f?.kind === 'city' ? (f.data as { rank: number }).rank === 1 : ['river:rhein', 'river:donau', 'river:elbe', 'river:weser'].includes(id);
+  }
 
   private fitScale = 1;
   private lastStrokeScale = 0;
@@ -111,7 +142,7 @@ export class MapView {
     app.stage.addChild(vp);
     vp.drag().pinch({ percent: 1.4 }).wheel({ smooth: 4 }).decelerate({ friction: 0.93 });
 
-    for (const name of ['base', 'states', 'terrain', 'water', 'lit', 'route', 'places', 'labels', 'fx']) {
+    for (const name of ['base', 'states', 'history', 'terrain', 'water', 'lit', 'route', 'historyTop', 'places', 'labels', 'fx']) {
       this.layers[name] = vp.addChild(new Container());
     }
     this.layers.labels.eventMode = 'none';
@@ -431,10 +462,18 @@ export class MapView {
       l.text.position.set(l.x + l.ox * k, l.y + l.oy * k);
       const forced = l.feature && (this.lit.has(l.feature) || this.selected === l.feature);
       l.text.visible = !!forced || (z >= l.minZ && (l.maxZ === undefined || z <= l.maxZ));
+      if (this.past && !this.keptInPast(l.feature)) l.text.visible = false;
     }
     for (const [id, node] of this.pointNodes) {
       const f = this.features.get(id)!;
       node.scale.set(k);
+      if (this.past) {
+        // Our own stops step aside where the film writes a name or puts a person.
+        const [x, y] = f.at!;
+        node.visible = f.kind === 'city' && this.keptInPast(id)
+          && !this.pastAvoid.some((a) => Math.abs(x - a.at[0]) * s < a.w / 2 + 8 && (y - a.at[1]) * s > a.dy - 8 && (y - a.at[1]) * s < a.dy + a.h + 8);
+        continue;
+      }
       if (f.kind === 'confluence') {
         node.visible = this.lit.has(id) || this.selected === id || z >= 1.6;
       } else if (f.kind === 'poi' || f.kind === 'peak') {
@@ -569,6 +608,7 @@ export class MapView {
     type R = { x0: number; y0: number; x1: number; y1: number; f?: string; icon?: boolean };
     const placed: R[] = [];
     const hit = (r: R, area = false) => placed.some((o) => o.f !== r.f && !(area && o.icon) && r.x0 < o.x1 && r.x1 > o.x0 && r.y0 < o.y1 && r.y1 > o.y0);
+    if (this.past) for (const a of this.pastAvoid) placed.push({ x0: a.at[0] * s - a.w / 2, x1: a.at[0] * s + a.w / 2, y0: a.at[1] * s + a.dy, y1: a.at[1] * s + a.dy + a.h });
     // Visible place icons are obstacles for every label but their own.
     for (const [id, node] of this.pointNodes) {
       if (!node.visible) continue;
@@ -715,6 +755,7 @@ export class MapView {
   // ---------- hit testing ----------
 
   private handleTap(x: number, y: number) {
+    if (this.onTap?.(x, y)) return;
     const f = this.hitTest(x, y);
     this.onSelect(f);
   }

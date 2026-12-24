@@ -107,7 +107,7 @@ export const REGIONS: Record<string, { name: Bi; at?: LonLat; color: string }> =
   westpreussen: { name: T('西普鲁士', 'Westpreußen'), color: BLUE },
   habsburg: { name: T('奥地利', 'Österreich'), at: [19.0, 47.0], color: PINK },
   frankreich1806: { name: T('法国', 'Frankreich'), at: [2.8, 47.3], color: PURPLE },
-  rheinbund: { name: T('跟着拿破仑的小国', 'Rheinbund'), at: [10.4, 51.0], color: '#cdb6de' },
+  rheinbund: { name: T('跟着拿破仑的小国', 'Rheinbund'), at: [11.3, 50.6], color: '#cdb6de' },
   preussen1807: { name: T('普鲁士', 'Preußen'), at: [14.6, 52.9], color: BLUE },
   oesterreich: { name: T('奥地利', 'Österreich'), at: [15.6, 47.6], color: PINK },
   preussen1815: { name: T('普鲁士', 'Preußen'), at: [16.2, 53.2], color: BLUE },
@@ -178,6 +178,7 @@ export interface HistoryStep {
   year: Bi;
   text: Bi;
   cam?: [west: number, south: number, east: number, north: number];
+  today?: true;                       // the normal map of today: no old borders on it
   wipe?: boolean;                     // rub everything out first
   paint?: Paint[];
   dir?: number;                       // crayon direction in degrees (0 = left to right, 270 = upwards)
@@ -193,7 +194,7 @@ export interface HistoryStep {
 }
 
 export const CHAPTERS: { icon: string; year: string; name: Bi }[] = [
-  { icon: '🌲', year: '今天', name: T('开头', 'Anfang') },
+  { icon: '🌲', year: '0', name: T('大森林', 'Wälder') },
   { icon: '🏛️', year: '9', name: T('罗马人', 'Römer') },
   { icon: '🛖', year: '500', name: T('部落', 'Stämme') },
   { icon: '👑', year: '800', name: T('查理大帝', 'Karl der Große') },
@@ -207,7 +208,7 @@ export const CHAPTERS: { icon: string; year: string; name: Bi }[] = [
   { icon: '🚂', year: '1815', name: T('四十块', 'Vierzig Staaten') },
   { icon: '🖍️', year: '1871', name: T('变成一块', 'Ein Reich') },
   { icon: '🕯️', year: '1914', name: T('第一次世界大战', 'Erster Weltkrieg') },
-  { icon: '🌈', year: '今天', name: T('结尾', 'Schluss') },
+  { icon: '🗺️', year: '今天', name: T('我们的地图', 'Unsere Karte') },
 ];
 
 const Y = (n: number | string) => T(`${n}年`, `${n}`);
@@ -215,8 +216,9 @@ const GERMANY: [number, number, number, number] = [5.4, 47.1, 15.6, 55.1];
 
 export const HISTORY: HistoryStep[] = [
   // 0 ---------- opening
-  { ch: 0, year: T('今天', 'Heute'), cam: GERMANY, paint: TODAY, dir: 60,
-    text: T('今天的德国是完整的一大块，有十六个州。', 'Heute ist Deutschland ein großes Stück mit sechzehn Bundesländern.') },
+  // The film opens on today's map just as the child knows it; then the time line runs back.
+  { ch: 0, year: T('今天', 'Heute'), cam: GERMANY, today: true,
+    text: T('这是今天的德国，有十六个州。抓紧小扫，我们飞回两千年前！', 'Das ist Deutschland heute, mit sechzehn Bundesländern. Haltet euch fest, wir fliegen zweitausend Jahre zurück!') },
   { ch: 0, year: T('两千年前', 'Vor 2000 Jahren'), cam: [4.5, 46.8, 16.5, 55.3], wipe: true, paint: ['germania'], dir: 90,
     fx: ([[8.9, 52.9], [10.6, 53.3], [12.6, 53.0], [9.7, 51.6], [11.6, 52.0], [13.6, 51.7], [10.9, 50.4], [8.7, 50.7], [12.4, 50.0], [9.4, 49.3], [7.4, 52.2], [14.2, 50.2]] as LonLat[]).map((at, i) => ({ kind: 'emoji' as const, e: i % 4 === 3 ? '🌳' : '🌲', at, delay: 0.9 + i * 0.12 })),
     text: T('可是两千年前，这里没有国家，只有大森林，住着日耳曼人。', 'Aber vor zweitausend Jahren gab es hier kein Land mit Grenzen, nur große Wälder. Dort lebten die Germanen.') },
@@ -336,7 +338,7 @@ export const HISTORY: HistoryStep[] = [
   // 11 ---------- 1815 to 1848
   { ch: 11, year: Y(1815), cam: [5, 46.9, 21.5, 55.6], wipe: true, paint: STATES_1815, labels: ['preussen1815', 'bayern', 'hannover', 'wuerttemberg', 'sachsen', 'baden', 'mecklenburg'],
     text: T('地图重新画了一遍：几百块，变成了大约四十块。', 'Die Karte wurde neu gezeichnet: Aus Hunderten Stücken wurden ungefähr vierzig.') },
-  { ch: 11, year: Y(1835), cam: [10.7, 49.26, 11.4, 49.66], towns: ['nuernberg', 'fuerth'],
+  { ch: 11, year: Y(1835), cam: [10.35, 49.1, 11.75, 49.85], towns: ['nuernberg', 'fuerth'],
     actors: [{ id: 'adler', emoji: '🚂', path: ['nuernberg', 'fuerth'], delay: 0.6, size: 1.4, trail: true }],
     text: T('1835年，德国的第一列火车从纽伦堡开到了菲尔特，城市慢慢连了起来。', '1835 fuhr die erste deutsche Eisenbahn von Nürnberg nach Fürth. Langsam rückten die Städte zusammen.') },
   { ch: 11, year: Y(1848), cam: [5.6, 47.8, 14, 53], towns: ['frankfurt'],
@@ -381,9 +383,8 @@ export const HISTORY: HistoryStep[] = [
     text: T('1918年，战争结束了。皇帝去了荷兰，从此德国再也没有皇帝了。', '1918 war der Krieg zu Ende. Der Kaiser ging nach Holland. Seitdem hat Deutschland keinen Kaiser mehr.') },
 
   // 14 ---------- end
-  { ch: 14, year: T('今天', 'Heute'), cam: GERMANY, wipe: true, paint: TODAY, dir: 60,
-    towns: ['mainz', 'dortmund', 'luebeck', 'weimar'],
-    text: T('这张地图涂了又擦，擦了又涂。后面的故事，下次再讲。现在，轮到你来涂啦！', 'Diese Karte wurde immer wieder neu gemalt. Wie es weiterging, erzählen wir ein andermal. Jetzt bist du mit Malen dran!') },
+  { ch: 14, year: T('今天', 'Heute'), cam: GERMANY, wipe: true, today: true,
+    text: T('现在又回到今天的地图了！它涂了又擦，擦了又涂。后面的故事，下次再讲。现在，轮到你来涂啦！', 'Und da ist wieder unsere Karte von heute! Sie wurde immer wieder neu gemalt. Wie es weiterging, erzählen wir ein andermal. Jetzt bist du mit Malen dran!') },
 ];
 
 /** Free colouring after the film: pick a time, pick a crayon, tap. */

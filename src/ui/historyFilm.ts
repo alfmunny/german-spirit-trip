@@ -1,10 +1,13 @@
-// "Five minutes of German history": a full-screen film on its own map (content/history.ts).
-// Everything on screen is computed from (step, seconds since the step began), so the family can
-// drag the time line to any year and see exactly that moment; ▶ goes on from there.
-// Tapping a person, a place or a coloured piece pauses the film and tells what it is.
-// It never changes trip progress.
+// "Five minutes of German history" on our own map (content/history.ts): the old countries are a
+// layer over the map the child already knows (map/HistoryLayer.ts), with a time line below it.
+// The right end of the time line is today: then it is simply the normal map, cards and all.
+// Everything is computed from (step, seconds since the step began), so the family can drag the
+// time line to any year and see exactly that moment; ▶ goes on from there. While it is paused the
+// map can be dragged and pinched as usual. Tapping a person, a place or a coloured piece pauses
+// the film and tells what it is. It never changes trip progress.
 import './history.css';
-import raw from '../data/history.json';
+import { DATA, HistoryLayer, inRegion, type Piece } from '../map/HistoryLayer';
+import type { MapView } from '../map/MapView';
 import { project } from '../map/projection';
 import { speak, stopSpeaking } from '../story/speech';
 import { HISTORY_FIGURES } from './historyFigures';
@@ -12,27 +15,11 @@ import { CHAPTERS, COLOURING, CRAYONS, HISTORY, PEOPLE, PLACES, REGIONS, type Ac
 import type { Bi, LonLat } from '../content/types';
 
 type Lang = 'zh' | 'de';
-interface Raw { land: number[][]; regions: Record<string, { b: number[]; r: number[][] }>; rivers: Record<string, number[]>; patches: number[][] }
-const DATA = raw as unknown as Raw;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
 const say = (b: Bi, lang: Lang) => speak(b[lang], lang, Math.max(2, b[lang].length / (lang === 'zh' ? 4.2 : 14)));
 
-// ---------- geometry ----------
-const toPath = (rings: number[][]) => {
-  const p = new Path2D();
-  for (const r of rings) { p.moveTo(r[0], r[1]); for (let i = 2; i < r.length; i += 2) p.lineTo(r[i], r[i + 1]); p.closePath(); }
-  return p;
-};
-const toLine = (pts: number[]) => { const p = new Path2D(); p.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) p.lineTo(pts[i], pts[i + 1]); return p; };
-let geo: { land: Path2D; regions: Record<string, Path2D>; rivers: Record<string, Path2D>; patches: Path2D[] } | null = null;
-const geometry = () => geo ??= {
-  land: toPath(DATA.land),
-  regions: Object.fromEntries(Object.entries(DATA.regions).map(([k, v]) => [k, toPath(v.r)])),
-  rivers: Object.fromEntries(Object.entries(DATA.rivers).map(([k, v]) => [k, toLine(v)])),
-  patches: DATA.patches.map((p) => toPath([p])),
-};
 const xy = (s: Spot): [number, number] => project(typeof s === 'string' ? PLACES[s].at : s);
 
 // ---------- timing: what is painted before and after each step ----------
@@ -75,20 +62,22 @@ function makePlans(): Plan[] {
   });
 }
 const PLANS = makePlans();
-const TOTAL = PLANS[PLANS.length - 1].t0 + PLANS[PLANS.length - 1].len;
-const PATCH_COLORS = ['#e9a08f', '#efc254', '#8fbf7d', '#8cc8e4', '#b79bd0', '#ee9a52', '#f0b7c2', '#b7cc5c', '#7fb3c9', '#d8bd8f'];
-
+const LAST = PLANS.length - 1;
+// Step 0 shows today and flies back, so the time line itself runs from step 1 to the last one (today).
+const START = PLANS[1].t0, SPAN = PLANS[LAST].t0 + PLANS[LAST].len - START;
+const FLY_BACK = 1.8;                       // seconds the thumb needs from today to the beginning
 let open = false;
-export function openHistoryFilm(startLang: Lang = 'zh', onClose?: () => void) {
+/** `closeCard` closes the map's own card (it can be open while the time line stands on today). */
+export function openHistoryFilm(map: MapView, startLang: Lang = 'zh', closeCard: () => void = () => {}) {
   if (open) return;
   open = true;
   stopSpeaking();
   let lang = startLang;
-  const G = geometry();
+  const layer = new HistoryLayer(map), vp = map.viewport;
+  const litBefore = [...map.lit];           // what the story had lit: comes back when the past closes
   const root = document.createElement('div');
   root.className = 'hist';
   root.innerHTML = `
-    <canvas class="h-canvas"></canvas>
     <div class="h-stage"></div>
     <div class="h-year"><b></b><span></span></div>
     <div class="h-top"><button class="btn" data-h="lang"></button><button class="btn" data-h="paint" aria-label="涂色">🖍️</button><button class="btn" data-h="close" aria-label="关闭">✕</button></div>
@@ -99,7 +88,7 @@ export function openHistoryFilm(startLang: Lang = 'zh', onClose?: () => void) {
         <button class="btn go" data-h="play" aria-label="播放">▶</button>
         <div class="h-line" role="slider" aria-label="时间线" tabindex="0">
           <div class="h-track"><i></i></div>
-          <div class="h-marks">${CHAPTERS.map((c, k) => { const p = PLANS.find((x) => x.s.ch === k)!; return `<span data-ch="${k}" style="left:${(p.t0 / TOTAL) * 100}%"><em>${c.icon}</em><small>${c.year}</small></span>`; }).join('')}</div>
+          <div class="h-marks">${CHAPTERS.map((c, k) => { const p = PLANS.find((x, n) => n > 0 && x.s.ch === k)!; return `<span data-ch="${k}" style="left:${k === CHAPTERS.length - 1 ? 100 : ((p.t0 - START) / SPAN) * 100}%"><em>${c.icon}</em><small>${c.year}</small></span>`; }).join('')}</div>
           <div class="h-thumb">🧹</div>
           <div class="h-bubble" hidden></div>
         </div>
@@ -108,8 +97,9 @@ export function openHistoryFilm(startLang: Lang = 'zh', onClose?: () => void) {
     <div class="h-paintbar" hidden></div>
     <div class="h-card" hidden></div>`;
   document.body.appendChild(root);
+  document.body.classList.add('history');
   const $ = <T extends HTMLElement = HTMLElement>(q: string) => root.querySelector<T>(q)!;
-  const canvas = $<HTMLCanvasElement>('.h-canvas'), g = canvas.getContext('2d')!, stage = $('.h-stage');
+  const stage = $('.h-stage');
 
   // ---------- state ----------
   let i = 0, t = 0;                         // step and seconds in it
@@ -118,22 +108,17 @@ export function openHistoryFilm(startLang: Lang = 'zh', onClose?: () => void) {
   let last = performance.now(), dirty = true, alive = true;
   let taps = new Map<string, number>();     // game region → time it was tapped (ms)
   let lastTap = 0, gameOn = false;
-  let W = 0, H = 0, dpr = 1, top = 0, bottom = 0;
-  let cam = { x: 1200, y: 1500, k: 0.4 };
+  let W = 0, H = 0, top = 0, bottom = 0;
+  type Cam = { x: number; y: number; k: number };
+  let from: Cam | null = null;              // where the camera was when ▶ was pressed (null = the step before)
+  let follow = true;                        // the film moves the camera; false once the family moved the map
+  let seenView = '';
   const els = new Map<string, { el: HTMLElement; at: [number, number]; actor?: Actor; delay: number; hop: [number, number] }>();
 
   // Free colouring
   let page = 0, crayon = CRAYONS[0], drawn: { region: string; color: string; at: number }[] = [];
 
-  // ---------- crayon texture ----------
-  const tile = document.createElement('canvas');
-  tile.width = tile.height = 96;
-  { const c = tile.getContext('2d')!; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let n = 0; n < 46; n++) { const o = rnd() * 192 - 96; c.strokeStyle = n % 3 ? `rgba(255,255,255,${0.1 + rnd() * 0.22})` : `rgba(60,40,20,${0.03 + rnd() * 0.05})`; c.lineWidth = 1 + rnd() * 3.2;
-      for (const d of [-96, 0, 96]) { c.beginPath(); c.moveTo(o + d, 96); c.lineTo(o + d + 96, 0); c.stroke(); } } }
-  const texture = g.createPattern(tile, 'repeat')!;
-
-  const camFor = (box: [number, number, number, number]) => {
+  const camFor = (box: [number, number, number, number]): Cam => {
     const [w, s, e, n] = box, m = (w + e) / 2, c = (s + n) / 2;
     const pts = ([[w, s], [w, n], [e, s], [e, n], [m, n], [m, s], [w, c], [e, c]] as LonLat[]).map((p) => project(p));
     const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
@@ -142,122 +127,75 @@ export function openHistoryFilm(startLang: Lang = 'zh', onClose?: () => void) {
     return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 + (bottom - top) / 2 / k, k };
   };
   const boxOf = (n: number) => { for (let k = n; k >= 0; k--) if (PLANS[k].s.cam) return PLANS[k].s.cam!; return PLANS[0].s.cam!; };
-  const toScreen = ([x, y]: [number, number]): [number, number] => [(x - cam.x) * cam.k + W / 2, (y - cam.y) * cam.k + H / 2];
+  const toScreen = ([x, y]: [number, number]): [number, number] => [x * vp.scale.x + vp.x, y * vp.scale.y + vp.y];
 
   // ---------- drawing ----------
-  /** One crayon stroke-in: the colour grows across the piece with a scribbled front edge. */
-  function paintRegion(path: Path2D, b: number[], color: string, p: number, dir: number, held = true) {
-    if (p <= 0) return;
-    g.save();
-    if (p < 1) {
-      g.clip(path, 'evenodd');
-      const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, r = Math.hypot(b[2] - b[0], b[3] - b[1]) / 2 + 20;
-      const n = 16, front = -r + 2 * r * p * 1.12, jag = r * 0.16;
-      g.translate(cx, cy); g.rotate((dir * Math.PI) / 180);
-      g.beginPath(); g.moveTo(-r, -r); 
-      for (let k = 0; k <= n; k++) g.lineTo(front - (k % 2 ? jag : 0), -r + (2 * r * k) / n);
-      g.lineTo(-r, r); g.closePath();
-      g.fillStyle = color; g.fill(); g.fillStyle = texture; g.fill();
-      if (held && 2 * r * cam.k > 60) {
-        // The crayon itself, scribbling up and down along the front.
-        const y = Math.sin(p * 26) * r * 0.42;
-        g.translate(front - jag, y); g.rotate((-dir * Math.PI) / 180);
-        g.restore(); g.save();
-        const a = (dir * Math.PI) / 180, fx = cx + (front - jag) * Math.cos(a) - y * Math.sin(a), fy = cy + (front - jag) * Math.sin(a) + y * Math.cos(a);
-        g.font = `${34 / cam.k}px serif`; g.textAlign = 'left'; g.textBaseline = 'bottom';
-        g.fillText('🖍️', fx, fy);
-      }
-    } else {
-      g.fillStyle = color; g.fill(path, 'evenodd');
-      g.fillStyle = texture; g.fill(path, 'evenodd');
-      g.lineWidth = 2.2 / cam.k; g.strokeStyle = 'rgba(74,52,24,.62)'; g.lineJoin = 'round'; g.stroke(path);
-    }
-    g.restore();
-  }
-  function drawPatches(p: number, alpha: number) {
-    if (p <= 0 || alpha <= 0) return;
-    g.save(); g.globalAlpha = alpha; g.clip(G.regions.hre, 'evenodd');
-    G.patches.forEach((path, k) => {
-      const mine = clamp(p * 5 - ((k * 37) % 100) / 25);
-      if (!mine) return;
-      g.globalAlpha = alpha * mine;
-      g.fillStyle = PATCH_COLORS[(k * 7 + (k >> 3)) % PATCH_COLORS.length]; g.fill(path);
-      g.lineWidth = 1.6 / cam.k; g.strokeStyle = 'rgba(74,52,24,.55)'; g.stroke(path);
-    });
-    g.globalAlpha = alpha; g.fillStyle = texture; g.fill(G.regions.hre, 'evenodd');
-    g.restore();
-    g.save(); g.globalAlpha = alpha * clamp(p * 2); g.lineWidth = 3 / cam.k; g.strokeStyle = 'rgba(74,52,24,.7)'; g.stroke(G.regions.hre); g.restore();
-  }
-  function hint(region: string, now: number) {
-    // A piece waiting to be coloured: white with a breathing dashed edge.
-    g.save();
-    g.fillStyle = 'rgba(255,253,246,.94)'; g.fill(G.regions[region], 'evenodd');
-    g.lineWidth = (2.6 + Math.sin(now / 260)) / cam.k; g.setLineDash([9 / cam.k, 6 / cam.k]); g.strokeStyle = '#c0762a'; g.stroke(G.regions[region]);
-    g.restore();
-  }
   function draw(now: number) {
-    const P = PLANS[i], s = P.s;
-    if (mode === 'film') {
-      const a = camFor(boxOf(Math.max(0, i - 1))), b = camFor(boxOf(i)), e = ease(clamp(t / 1.6));
-      cam = { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, k: Math.exp(Math.log(a.k) + (Math.log(b.k) - Math.log(a.k)) * e) };
-    } else cam = camFor(COLOURING[page].cam);
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#bfe0ec'; g.fillRect(0, 0, canvas.width, canvas.height);
-    const k = cam.k * dpr;
-    const grain = Math.min(1, 0.8 / cam.k);   // crayon strokes don't get fat when we zoom in
-    texture.setTransform(new DOMMatrix([grain, 0, 0, grain, 0, 0]));
-    g.setTransform(k, 0, 0, k, canvas.width / 2 - cam.x * k, canvas.height / 2 - cam.y * k);
-    g.lineJoin = 'round';
-    g.lineWidth = 9 / cam.k; g.strokeStyle = 'rgba(255,255,255,.45)'; g.stroke(G.land);
-    g.fillStyle = '#f6ecd2'; g.fill(G.land, 'evenodd');
-    g.lineWidth = 1.4 / cam.k; g.strokeStyle = '#b59f74'; g.stroke(G.land);
-
-    if (mode === 'film') {
+    const P = PLANS[i], s = P.s, film = mode === 'film';
+    if (follow) {
+      const b = camFor(film ? boxOf(i) : COLOURING[page].cam), a = from ?? (film ? camFor(boxOf(Math.max(0, i - 1))) : b);
+      const e = film ? ease(clamp(t / 1.6)) : 1;
+      map.setCamera(a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e, Math.exp(Math.log(a.k) + (Math.log(b.k) - Math.log(a.k)) * e));
+    }
+    const pieces: Piece[] = [], hints: string[] = [], trails: [number, number][][] = [];
+    let patches = { p: 0, alpha: 0 }, paper = 1, front: [number, number][] | null = null;
+    if (film) {
+      const wasToday = i === 0 || !!PLANS[i - 1].s.today;
+      paper = s.today ? (wasToday ? 0 : 1 - clamp(t / 0.8)) : wasToday ? clamp(t / 0.8) : 1;
       const oldA = s.wipe ? 1 - clamp(t / 0.6) : 1;
-      if (oldA > 0) { g.save(); g.globalAlpha = oldA; for (const l of P.before) paintRegion(G.regions[l.region], DATA.regions[l.region].b, l.color, 1, 0); g.restore(); }
-      const pIn = P.patches ? (P.patchesBefore ? 1 : clamp((t - 0.6) / 2.6)) : 1, pA = P.patches ? 1 : P.patchesBefore ? 1 - clamp(t / 0.6) : 0;
-      drawPatches(pIn, pA);
+      for (const l of P.before) pieces.push({ region: l.region, color: l.color, p: 1, dir: 0, alpha: oldA });
+      patches = { p: P.patches && !P.patchesBefore ? clamp((t - 0.6) / 2.6) : 1, alpha: P.patches ? 1 : P.patchesBefore ? 1 - clamp(t / 0.6) : 0 };
       for (const l of P.own) {
+        let p = (t - l.start) / l.dur;
         if (l.game) {
           const at = taps.get(l.region);
-          if (at === undefined || now - at < 900) hint(l.region, now);
-          if (at !== undefined) paintRegion(G.regions[l.region], DATA.regions[l.region].b, l.color, clamp((now - at) / 900), l.dir);
-        } else paintRegion(G.regions[l.region], DATA.regions[l.region].b, l.color, clamp((t - l.start) / l.dur), l.dir);
+          p = at === undefined ? 0 : (now - at) / 900;
+          if (p < 1) hints.push(l.region);
+        }
+        pieces.push({ region: l.region, color: l.color, p: clamp(p), dir: l.dir, alpha: 1, child: l.game });
       }
-    } else {
-      for (const r of COLOURING[page].regions) hint(r, 0);
-      for (const d of drawn) paintRegion(G.regions[d.region], DATA.regions[d.region].b, d.color, clamp((now - d.at) / 700), 40);
-    }
-
-    // Rivers on top of the colours, like ink on the poster.
-    g.lineCap = 'round';
-    for (const [id, path] of Object.entries(G.rivers)) {
-      const glow = mode === 'film' && s.rivers?.includes(id);
-      g.lineWidth = (glow ? 8 : 2.4) / cam.k; g.strokeStyle = glow ? '#2f86d6' : 'rgba(70,140,200,.75)'; g.stroke(path);
-      if (glow) { g.save(); g.lineWidth = 3 / cam.k; g.setLineDash([10 / cam.k, 16 / cam.k]); g.lineDashOffset = -now / 40 / cam.k; g.strokeStyle = '#eaf6ff'; g.stroke(path); g.restore(); }
-    }
-
-    if (mode === 'film') {
       // Dotted way behind walking people.
       for (const a of s.actors ?? []) {
-        const w = P.walks.get(a.id)!;
-        if (!w.total) continue;
-        const done = w.total * ease(clamp((t - w.from) / w.dur));
-        if (done <= 0) continue;
-        g.save(); g.beginPath(); g.moveTo(...w.pts[0]);
+        const w = P.walks.get(a.id)!, done = w.total * ease(clamp((t - w.from) / w.dur));
+        if (!w.total || done <= 0) continue;
+        const way: [number, number][] = [w.pts[0]];
         let left = done;
-        for (let n = 0; n < w.seg.length && left > 0; n++) { const f = Math.min(1, left / w.seg[n]); g.lineTo(w.pts[n][0] + (w.pts[n + 1][0] - w.pts[n][0]) * f, w.pts[n][1] + (w.pts[n + 1][1] - w.pts[n][1]) * f); left -= w.seg[n]; }
-        g.setLineDash([2 / cam.k, 11 / cam.k]); g.lineWidth = 6 / cam.k; g.strokeStyle = 'rgba(122,48,32,.85)'; g.stroke(); g.restore();
+        for (let n = 0; n < w.seg.length && left > 0; n++) { const f = Math.min(1, left / w.seg[n]); way.push([w.pts[n][0] + (w.pts[n + 1][0] - w.pts[n][0]) * f, w.pts[n][1] + (w.pts[n + 1][1] - w.pts[n][1]) * f]); left -= w.seg[n]; }
+        trails.push(way);
       }
-      if (s.front) {
-        const p = clamp((t - 0.8) / 3), pts = s.front.map((q) => project(q)), n = Math.max(2, Math.ceil(pts.length * p));
-        if (p > 0) for (const [w, c] of [[11, '#6d5233'], [4, '#d9c39a']] as [number, string][]) {
-          g.save(); g.beginPath(); pts.slice(0, n).forEach((q, k2) => (k2 ? g.lineTo(...q) : g.moveTo(...q)));
-          g.lineWidth = w / cam.k; g.strokeStyle = c; if (w === 4) g.setLineDash([7 / cam.k, 9 / cam.k]); g.stroke(); g.restore();
-        }
-      }
+      if (s.front && t > 0.8) front = s.front.slice(0, Math.max(2, Math.ceil(s.front.length * clamp((t - 0.8) / 3)))).map((q) => project(q));
+    } else {
+      hints.push(...COLOURING[page].regions);
+      for (const d of drawn) pieces.push({ region: d.region, color: d.color, p: clamp((now - d.at) / 700), dir: 40, alpha: 1, child: true });
     }
+    layer.draw({ paper, pieces, patches, hints, trails, front, now });
     placeAll();
+  }
+
+  /** What the main map itself shows: everything on today, only a few fixed points in the past. */
+  function setMap() {
+    const s = PLANS[i].s, film = mode === 'film';
+    const today = film && !!s.today;
+    map.lit.clear();
+    if (film) for (const id of s.rivers ?? []) map.lit.add('river:' + id);
+    if (today) map.setPast(false);
+    else {
+      closeCard(); map.select(null);
+      const small = W < 700, at: [number, number][] = [], avoid: Parameters<MapView['setPast']>[2] = [];
+      const width = (b: Bi, zh: number, de: number) => Math.max(b.zh.length * zh, b.de.length * de) + 6;
+      if (film) {
+        for (const id of s.towns ?? []) {
+          const p = project(PLACES[id].at); at.push(p);
+          avoid.push({ at: p, w: width(PLACES[id].name, small ? 13 : 17, 6.5), h: 50, dy: PLACES[id].up ? -50 : 0 });
+        }
+        for (const id of s.labels ?? []) if (REGIONS[id].at) avoid.push({ at: project(REGIONS[id].at!), w: width(REGIONS[id].name, small ? 17 : 23, 7), h: 50, dy: -25 });
+        for (const a of s.actors ?? []) if (!a.emoji) { const p = PLANS[i].walks.get(a.id)!.pts; avoid.push({ at: p[p.length - 1], w: 110, h: 150, dy: -120 }); }
+      }
+      // Our own city marks step back where the film shows the same town.
+      const hide = new Set([...map.features.values()].filter((f) => f.kind === 'city' && (!film || at.some((p) => Math.hypot(p[0] - f.at![0], p[1] - f.at![1]) < 14))).map((f) => f.id));
+      map.setPast(true, hide, avoid);
+    }
+    map.refreshPoints();
   }
 
   // ---------- people, places, names (DOM, so they are crisp and tappable) ----------
@@ -319,37 +257,42 @@ export function openHistoryFilm(startLang: Lang = 'zh', onClose?: () => void) {
   function showText() {
     const s = PLANS[i].s;
     $('.h-main').textContent = s.text[lang]; $('.h-alt').textContent = s.text[lang === 'zh' ? 'de' : 'zh'];
-    $('.h-year b').textContent = s.year[lang]; $('.h-year span').textContent = `${CHAPTERS[s.ch].icon} ${CHAPTERS[s.ch].name[lang]}`;
-    root.querySelectorAll<HTMLElement>('.h-marks span').forEach((e) => { const c = Number(e.dataset.ch); e.classList.toggle('now', c === s.ch); e.classList.toggle('past', c < s.ch); });
-    root.classList.toggle('sad', !!s.sad && mode === 'film');
+    const ch = s.today ? CHAPTERS.length - 1 : s.ch;   // the opening shows today, too
+    $('.h-year b').textContent = s.year[lang]; $('.h-year span').textContent = `${CHAPTERS[ch].icon} ${CHAPTERS[ch].name[lang]}`;
+    root.querySelectorAll<HTMLElement>('.h-marks span').forEach((e) => { const c = Number(e.dataset.ch); e.classList.toggle('now', c === ch); e.classList.toggle('past', c < ch); });
+    document.body.classList.toggle('sad', !!s.sad && mode === 'film');
   }
   /** Go to a moment. Leaves the film paused or playing as it was; `speakIt` starts the sentence. */
-  function goto(n: number, at = 0) {
+  function goto(n: number, at = 0, keepCam = false) {
     const changed = n !== i;
-    i = clamp(n, 0, PLANS.length - 1); t = at; dirty = true;
-    if (changed || at === 0) { taps = new Map(); gameOn = false; $('.h-ask').hidden = true; buildStage(); showText(); }
+    i = clamp(n, 0, LAST); t = at; dirty = true; follow = true;
+    if (!keepCam) from = null;
+    if (changed || at === 0) { taps = new Map(); gameOn = false; $('.h-ask').hidden = true; buildStage(); setMap(); showText(); }
     lineUp();
   }
+  /** Place on the time line, 0..1. Step 0 is today at the right end, then the thumb runs back. */
+  const placeOnLine = () => (i === 0 ? 1 - ease(clamp((t - (PLANS[0].len - FLY_BACK)) / FLY_BACK)) : clamp((PLANS[i].t0 + Math.min(t, PLANS[i].len) - START) / SPAN));
   function lineUp() {
-    const P = PLANS[i], x = clamp((P.t0 + Math.min(t, P.len)) / TOTAL) * 100;
+    const P = PLANS[i], x = placeOnLine() * 100;
     $('.h-thumb').style.left = x + '%'; $('.h-track i').style.width = x + '%';
     const line = $('.h-line'); line.setAttribute('aria-valuenow', String(Math.round(x))); line.setAttribute('aria-valuetext', P.s.year[lang]);
   }
   function start() {
     // (Re)start the current sentence: voice and pictures begin together.
     const my = ++token;
-    spoken = false; t = 0; last = performance.now(); goto(i, 0);
+    spoken = false; t = 0; last = performance.now(); goto(i, 0, true);
     say(PLANS[i].s.text, lang).then((ok) => {
       if (my !== token) return;
       if (!ok) { setPlaying(false); return; }
       if (PLANS[i].s.game && gameLeft().length) startGame(my); else spoken = true;
     });
   }
+  const view = (): Cam => { const c = vp.center; return { x: c.x, y: c.y, k: vp.scale.x }; };
   function setPlaying(p: boolean) {
     playing = p;
     $('[data-h=play]').textContent = p ? '⏸' : '▶';
     $('[data-h=play]').classList.toggle('go', !p);
-    if (p) { $('.h-card').hidden = true; if (i === PLANS.length - 1 && spoken) i = 0; start(); } else { token++; stopSpeaking(); }
+    if (p) { $('.h-card').hidden = true; closeCard(); if (i === LAST && spoken) i = 1; from = view(); start(); } else { token++; stopSpeaking(); }
   }
   function startGame(my: number) {
     gameOn = true; lastTap = performance.now();
@@ -372,9 +315,9 @@ export function openHistoryFilm(startLang: Lang = 'zh', onClose?: () => void) {
     spoken = true;
   }
 
-  function frame(now: number) {
+  function frame() {
     if (!alive) return;
-    requestAnimationFrame(frame);
+    const now = performance.now();
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     const P = PLANS[i];
     if (mode === 'film' && playing && !dragging) {
@@ -387,22 +330,25 @@ export function openHistoryFilm(startLang: Lang = 'zh', onClose?: () => void) {
       }
       const inkDry = ![...taps.values()].some((v) => now - v < 1100);
       if (spoken && t >= P.animEnd + 0.3 && inkDry) {
-        if (i + 1 < PLANS.length) { i++; start(); } else { setPlaying(false); spoken = true; openPaint(PLANS[i] ? COLOURING.length - 1 : 0); return; }
+        if (i < LAST) { i++; from = null; start(); } else { setPlaying(false); spoken = true; openPaint(COLOURING.length - 1); return; }
       }
       lineUp();
     }
     const moving = mode === 'paint' ? drawn.some((d) => now - d.at < 900)
       : playing && !dragging && (t < P.animEnd + 0.4 || !!P.s.rivers || !!P.s.game) || !!P.s.game || (!!P.s.rivers && playing);
     if (dirty || moving) { dirty = false; draw(now); }
+    // The family moved the map, or it is still gliding: names and people stay on their spots.
+    const v = `${vp.x},${vp.y},${vp.scale.x}`;
+    if (v !== seenView) { seenView = v; if (!dirty) draw(now); }
   }
 
   // ---------- the time line: drag to any year ----------
   const line = $('.h-line'), bubble = $('.h-bubble');
   const seek = (clientX: number) => {
-    const r = $('.h-track').getBoundingClientRect(), x = clamp((clientX - r.left) / r.width), T = Math.min(x * TOTAL, TOTAL - 0.01);
-    let n = PLANS.findIndex((p) => T < p.t0 + p.len); if (n < 0) n = PLANS.length - 1;
+    const r = $('.h-track').getBoundingClientRect(), x = clamp((clientX - r.left) / r.width), T = START + Math.min(x * SPAN, SPAN - 0.01);
+    let n = PLANS.findIndex((p) => T < p.t0 + p.len); if (n < 0) n = LAST;
     const tt = T - PLANS[n].t0;
-    if (n !== i) goto(n, tt); else { t = tt; dirty = true; lineUp(); }
+    if (n !== i) goto(n, tt); else { t = tt; dirty = true; follow = true; from = null; lineUp(); }
     if (PLANS[n].s.game && tt > 1.2) for (const reg of [...PLANS[n].s.game!.regions, ...(PLANS[n].s.game!.auto ?? [])]) if (!taps.has(reg)) taps.set(reg, performance.now());
     bubble.hidden = false; bubble.style.left = x * 100 + '%';
     bubble.innerHTML = `${CHAPTERS[PLANS[n].s.ch].icon} <b>${esc(PLANS[n].s.year[lang])}</b><br>${esc(CHAPTERS[PLANS[n].s.ch].name[lang])}`;
@@ -414,9 +360,9 @@ export function openHistoryFilm(startLang: Lang = 'zh', onClose?: () => void) {
     $('.h-card').hidden = true; dragging = true; seek(e.clientX);
   };
   line.onpointermove = (e) => { if (dragging) seek(e.clientX); };
-  const drop = () => { if (!dragging) return; dragging = false; bubble.hidden = true; if (resume) setPlaying(true); };
+  const drop = () => { if (!dragging) return; dragging = false; bubble.hidden = true; if (resume && i !== LAST) setPlaying(true); };   // let go on today = stay on today's map
   line.onpointerup = drop; line.onpointercancel = drop;
-  const step = (d: number) => { const was = playing; if (was) setPlaying(false); goto(clamp(i + d, 0, PLANS.length - 1), was ? 0 : PLANS[clamp(i + d, 0, PLANS.length - 1)].animEnd); if (was) setPlaying(true); };
+  const step = (d: number) => { const was = playing; if (was) setPlaying(false); goto(clamp(i + d, 0, LAST), was ? 0 : PLANS[clamp(i + d, 0, LAST)].animEnd); if (was) setPlaying(true); };
   const onKey = (e: KeyboardEvent) => {
     if ((e.target as HTMLElement).closest?.('input, textarea')) return;
     if (e.key === ' ') { e.preventDefault(); if (mode === 'film') setPlaying(!playing); }
@@ -450,25 +396,34 @@ export function openHistoryFilm(startLang: Lang = 'zh', onClose?: () => void) {
     read();
   }
   const hit = (ids: string[], x: number, y: number) => {
-    const wx = (x - W / 2) / cam.k + cam.x, wy = (y - H / 2) / cam.k + cam.y;
-    const test = (dx: number, dy: number) => { g.setTransform(1, 0, 0, 1, 0, 0); return [...ids].reverse().find((r) => g.isPointInPath(G.regions[r], wx + dx, wy + dy, 'evenodd')); };
+    const test = (dx: number, dy: number) => [...ids].reverse().find((r) => inRegion(r, x + dx, y + dy));
     let r = test(0, 0);
     // Small fingers miss small countries: look around the finger too.
-    for (const d of [12, 24]) for (let a = 0; a < 8 && !r; a++) r = test((Math.cos(a * 0.785) * d) / cam.k, (Math.sin(a * 0.785) * d) / cam.k);
+    for (const d of [12, 24]) for (let a = 0; a < 8 && !r; a++) r = test((Math.cos(a * 0.785) * d) / vp.scale.x, (Math.sin(a * 0.785) * d) / vp.scale.x);
     return r;
   };
-  canvas.onclick = (e) => {
+  map.onTap = (x, y) => {
     if (mode === 'paint') {
-      const r = hit(COLOURING[page].regions, e.clientX, e.clientY);
+      const r = hit(COLOURING[page].regions, x, y);
       if (r) { drawn = [...drawn.filter((d) => d.region !== r || performance.now() - d.at > 700), { region: r, color: crayon, at: performance.now() }]; dirty = true; say(REGIONS[r].name, lang); }
-      return;
+      return true;
     }
-    const s = PLANS[i].s;
-    if (s.game && gameLeft().length) { const r = hit(gameLeft(), e.clientX, e.clientY); if (r) { colour(r); return; } if (gameOn) return; }
-    const P = PLANS[i], ids = [...(s.wipe ? [] : P.before), ...P.own].map((l) => l.region);
-    const r = P.patches ? hit(['hre'], e.clientX, e.clientY) : hit(ids, e.clientX, e.clientY);
+    const s = PLANS[i].s, P = PLANS[i];
+    if (s.today) { if (playing) setPlaying(false); return false; }   // today: the normal map and its cards
+    if (s.game && gameLeft().length) { const r = hit(gameLeft(), x, y); if (r) { colour(r); return true; } if (gameOn) return true; }
+    const f = map.hitTest(x, y);
+    if (f && f.kind !== 'state') { ask(f.id, f.name); return true; }
+    const r = P.patches ? hit(['hre'], x, y) : hit([...(s.wipe ? [] : P.before), ...P.own].map((l) => l.region), x, y);
     if (r) ask('region:' + r, REGIONS[r].name); else setPlaying(!playing);
+    return true;
   };
+  // Moving the map by hand pauses the film; ▶ flies back to the story.
+  const byHand = (e: { type?: string }) => {
+    if (!['drag', 'pinch', 'wheel'].includes(e.type ?? '')) return;
+    follow = false;
+    if (playing) setPlaying(false);
+  };
+  vp.on('moved', byHand); vp.on('zoomed', byHand);
 
   // ---------- free colouring ----------
   function openPaint(k = 0) {
@@ -479,26 +434,26 @@ export function openHistoryFilm(startLang: Lang = 'zh', onClose?: () => void) {
     bar.innerHTML = `<div class="h-pages">${COLOURING.map((c, n) => `<button class="btn" data-pg="${n}">${c.icon} ${esc(c.name[lang])}</button>`).join('')}</div>
       <div class="h-crayons">${CRAYONS.map((c) => `<button data-col="${c}" style="--c:${c}" aria-label="蜡笔"></button>`).join('')}<button class="btn" data-pb="clear" aria-label="擦掉">🧽</button><button class="btn go" data-pb="film">🎬 ${lang === 'zh' ? '看动画' : 'Film'}</button></div>`;
     const marks = () => { bar.querySelectorAll<HTMLElement>('[data-pg]').forEach((b) => b.classList.toggle('on', Number(b.dataset.pg) === page)); bar.querySelectorAll<HTMLElement>('[data-col]').forEach((b) => b.classList.toggle('on', b.dataset.col === crayon)); };
-    bar.querySelectorAll<HTMLElement>('[data-pg]').forEach((b) => b.onclick = () => { page = Number(b.dataset.pg); drawn = []; dirty = true; marks(); say(COLOURING[page].name, lang); });
+    bar.querySelectorAll<HTMLElement>('[data-pg]').forEach((b) => b.onclick = () => { page = Number(b.dataset.pg); drawn = []; dirty = true; follow = true; marks(); say(COLOURING[page].name, lang); });
     bar.querySelectorAll<HTMLElement>('[data-col]').forEach((b) => b.onclick = () => { crayon = b.dataset.col!; marks(); });
     bar.querySelector<HTMLElement>('[data-pb=clear]')!.onclick = () => { drawn = []; dirty = true; };
     bar.querySelector<HTMLElement>('[data-pb=film]')!.onclick = () => closePaint();
-    marks(); layout(); buildStage(); showText();
+    marks(); from = null; follow = true; layout(); buildStage(); setMap(); showText();
   }
   function closePaint() {
     mode = 'film'; root.classList.remove('painting'); $('.h-paintbar').hidden = true; stopSpeaking();
-    if (i === PLANS.length - 1) i = 0;
+    if (i === LAST) i = 1;
     layout(); goto(i, 0);
   }
 
   // ---------- frame ----------
   function layout() {
-    W = root.clientWidth; H = root.clientHeight; dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    W = root.clientWidth; H = root.clientHeight;
     const bar = mode === 'paint' ? $('.h-paintbar') : $('.h-bar');
     top = Math.min(70, H * 0.09); bottom = bar.offsetHeight + 22;
     root.style.setProperty('--fig', `${clamp((H - bottom) / 5, 74, 132)}px`);
-    root.style.setProperty('--panel', `${$('.h-bar').offsetHeight}px`);
+    document.body.style.setProperty('--panel', `${bar.offsetHeight}px`);
+    map.wideZoom(true);
     dirty = true;
   }
   const ro = new ResizeObserver(layout); ro.observe(root); ro.observe($('.h-bar'));
@@ -509,16 +464,21 @@ export function openHistoryFilm(startLang: Lang = 'zh', onClose?: () => void) {
     if (!alive) return;
     alive = false; open = false; token++; stopSpeaking(); ro.disconnect();
     window.removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', onHide);
-    root.remove(); onClose?.();
+    map.app.ticker.remove(frame); vp.off('moved', byHand); vp.off('zoomed', byHand); map.onTap = undefined;
+    layer.destroy(); root.remove(); document.body.classList.remove('history', 'sad'); document.body.style.removeProperty('--panel');
+    // Back to today's map exactly as it was.
+    map.lit.clear(); litBefore.forEach((id) => map.lit.add(id));
+    map.setPast(false); map.wideZoom(false); map.fit(); map.select(null); map.refreshPoints(); closeCard();
   }
   $('[data-h=play]').onclick = () => setPlaying(!playing);
   $('[data-h=close]').onclick = () => (mode === 'paint' ? closePaint() : close());
   $('[data-h=paint]').onclick = () => (mode === 'paint' ? closePaint() : openPaint(page));
   $('[data-h=lang]').onclick = () => { lang = lang === 'zh' ? 'de' : 'zh'; langLabel(); const was = playing; if (was) setPlaying(false); els.forEach((v) => v.el.remove()); els.clear(); buildStage(); showText(); if (mode === 'paint') openPaint(page); else if (was) setPlaying(true); dirty = true; };
   $('.h-text').onclick = () => { if (playing) start(); else say(PLANS[i].s.text, lang); };
+  vp.plugins.remove('animate');            // a camera flight of the tour or the story would fight with ours
   langLabel(); layout(); goto(0, 0);
-  requestAnimationFrame((n) => { last = n; frame(n); });
+  map.app.ticker.add(frame);
   setPlaying(true);
   // For tests and screenshots: jump to a moment and draw it.
-  (root as HTMLElement & { film?: unknown }).film = { steps: PLANS.length, total: TOTAL, show: (n: number, at?: number) => { if (playing) setPlaying(false); goto(n, at ?? PLANS[n].animEnd); if (PLANS[n].s.game && at === undefined) endGame(); } };
+  (root as HTMLElement & { film?: unknown }).film = { steps: PLANS.length, total: PLANS[LAST].t0 + PLANS[LAST].len, show: (n: number, at?: number) => { if (playing) setPlaying(false); goto(n, at ?? PLANS[n].animEnd); if (PLANS[n].s.game && at === undefined) endGame(); } };
 }
