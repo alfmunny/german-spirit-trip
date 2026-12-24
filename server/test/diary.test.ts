@@ -53,7 +53,7 @@ test('export needs a fresh link and holds the book, the photos and the database'
   expect((await app.inject('/api/export')).statusCode).toBe(401);
   expect((await app.inject({ method: 'POST', url: '/api/export/link' })).statusCode).toBe(401);
   const id = photo(); fake.next = { text: page('一') }; await gen();
-  const { url } = (await app.inject({ method: 'POST', url: '/api/export/link', headers })).json();
+  const { url } = (await app.inject({ method: 'POST', url: '/api/export/link', headers, payload: { names: { x: '乌尔姆' }, outline: 'M1 2L3 4Z' } })).json();
   const res = await app.inject(url);
   expect(res.statusCode).toBe(200);
   const files: Record<string, string> = {};
@@ -65,7 +65,21 @@ test('export needs a fresh link and holds the book, the photos and the database'
     }));
     zip.readEntry();
   }));
-  expect(Object.keys(files).sort()).toEqual(['Reisebuch.html', 'app.db', `photos/${id}.jpg`]);
+  expect(Object.keys(files).sort()).toEqual(['Praesentation.html', 'Reisebuch.html', 'app.db', `photos/${id}.jpg`]);
   expect(files['Reisebuch.html']).toContain('我们&lt;b&gt;出发');
   expect(files['Reisebuch.html']).toContain(`photos/${id}.jpg`);
+});
+
+test('the presentation opens with its link only, and serves only known files', async () => {
+  const id = photo(); fake.next = { text: page('一') }; await gen();
+  const { book } = (await app.inject({ method: 'POST', url: '/api/export/link', headers })).json();
+  const html = (await app.inject(book)).body;
+  expect(html).toContain('我们&lt;b&gt;出发');
+  expect(html).toContain(`src="photos/${id}.jpg"`);
+  expect((await app.inject(`${book}photos/${id}.jpg`)).body).toBe('jpeg');
+  expect((await app.inject(`${book}photos/..%2Fapp.db`)).statusCode).toBe(404);
+  expect((await app.inject(`/api/book/nope/photos/${id}.jpg`)).statusCode).toBe(401);
+  expect((await app.inject('/api/book/nope/')).statusCode).toBe(401);
+  const bad = await app.inject({ method: 'POST', url: '/api/export/link', headers, payload: { outline: '"><script>' } });
+  expect(bad.statusCode).toBe(400);
 });

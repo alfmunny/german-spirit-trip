@@ -24,6 +24,7 @@ export async function buildApp(o: AppOptions) {
   await registerPhotos(app, o.db, o.dataDir);
 
   const web = o.webDir && existsSync(path.join(o.webDir, 'index.html')) ? o.webDir : undefined;
+  if (!web) await app.register(fastifyStatic, { root: path.resolve(o.dataDir), serve: false });   // only for sendFile
   if (web) {
     await app.register(fastifyStatic, {
       root: path.resolve(web),

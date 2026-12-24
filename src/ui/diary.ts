@@ -64,15 +64,26 @@ async function collect(date: string, map: MapView) {
   return facts.map((f) => f.slice(0, 1200)).slice(0, 150);
 }
 
+const outline = () => (mapData.germany as unknown as LonLat[][][]).map((poly) => `M${poly[0].map((p) => project(p).map(Math.round).join(' ')).join('L')}Z`).join('');
+const at = (id: string) => { const c = CITIES.find((x) => x.id === id); return c && { p: project(c.at), n: c.name.zh }; };
+
+/** Names, day titles and the map for the presentation: the server has no story content. */
+async function bookExtras(map: MapView) {
+  const names: Record<string, string> = {};
+  for (const [id, f] of map.features) names[id] = f.name.zh;
+  const custom = await getCustom();
+  for (const d of new Set([...TRIP.map((t) => t.date), ...Object.keys(custom)])) for (const mo of [...momentsFor(d), ...(custom[d] ?? [])]) names[`moment:${d}:${mo.id}`] = mo.label.zh;
+  const stop = (id: string) => { const c = at(id); return c && { x: Math.round(c.p[0]), y: Math.round(c.p[1]), name: c.n }; };
+  return { outline: outline(), names, days: Object.fromEntries(TRIP.map((t) => [t.date, { title_zh: t.title.zh, title_de: t.title.de, from: stop(t.from), to: stop(t.to) }])) };
+}
+
 /** Outline of Germany with the day's way on it. */
 function miniMap(date: string) {
   const d = TRIP.find((t) => t.date === date);
-  const at = (id: string) => { const c = CITIES.find((x) => x.id === id); return c && { p: project(c.at), n: c.name.zh }; };
   const a = d && at(d.from), b = d && at(d.to);
   if (!a || !b) return '';
-  const outline = (mapData.germany as unknown as LonLat[][][]).map((poly) => `M${poly[0].map((p) => project(p).map(Math.round).join(' ')).join('L')}Z`).join('');
   const dot = (x: { p: [number, number]; n: string }) => `<circle cx="${x.p[0]}" cy="${x.p[1]}" r="55"/><text x="${x.p[0]}" y="${x.p[1] - 90}">${esc(x.n)}</text>`;
-  return `<svg class="di-map" viewBox="0 0 2400 3000" aria-hidden="true"><path d="${outline}"/><line x1="${a.p[0]}" y1="${a.p[1]}" x2="${b.p[0]}" y2="${b.p[1]}"/>${dot(a)}${a.n === b.n ? '' : dot(b)}</svg>`;
+  return `<svg class="di-map" viewBox="0 0 2400 3000" aria-hidden="true"><path d="${outline()}"/><line x1="${a.p[0]}" y1="${a.p[1]}" x2="${b.p[0]}" y2="${b.p[1]}"/>${dot(a)}${a.n === b.n ? '' : dot(b)}</svg>`;
 }
 
 const MSG: Record<string, string> = {
@@ -113,9 +124,10 @@ async function openDiary(o: { map: MapView; lang: () => Lang }, date: string) {
     ${e ? (l === 'zh' ? paras(e.body_zh, 'zh') + paras(e.body_de, 'de') : paras(e.body_de, 'de') + paras(e.body_zh, 'zh')) : ''}
     <div class="di-msg" role="status"></div>
     <button class="btn di-write ${e ? '' : 'go'}">${e ? '🔄 重新写这一页（家长）' : '✨ 请小扫写这一天的日记'}</button>
+    <button class="btn di-book" data-book>📽️ 看我们的旅行本</button>
     <details><summary>👪 家长</summary>
       <label><input type="checkbox" data-photos> 写日记时给 Claude 看最多 6 张照片（小图）</label>
-      <button class="btn" data-export>📦 导出旅行本（全部日记、照片、录音）</button><div class="di-link"></div></details>
+      <button class="btn" data-export>📦 导出旅行本（PDF、网页 PPT、照片、录音）</button><div class="di-link"></div></details>
   </div>`;
   document.body.appendChild(layer);
   const $ = <T extends HTMLElement = HTMLElement>(q: string) => layer.querySelector<T>(q)!;
@@ -166,13 +178,30 @@ async function openDiary(o: { map: MapView; lang: () => Lang }, date: string) {
     } catch (err) { await fail(err); }
     write.disabled = false;
   };
+  const link = async () => {
+    await uploadAll().catch(() => {});
+    return await (await api('/export/link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(await bookExtras(o.map)) })).json() as { url: string; book: string };
+  };
+  const show = $<HTMLButtonElement>('[data-book]');
+  show.onclick = async () => {
+    stopSpeaking(); show.disabled = true; msg('📽️ 正在翻开旅行本……');
+    try {
+      const { book } = await link();
+      msg('');
+      const view = document.createElement('div');
+      view.className = 'book-layer';
+      view.innerHTML = `<iframe title="旅行本" src="${esc(book)}"></iframe><button class="card-close" aria-label="关闭">✕</button>`;
+      view.querySelector('button')!.onclick = () => view.remove();
+      document.body.appendChild(view);
+    } catch (err) { await fail(err); }
+    show.disabled = false;
+  };
   $('[data-export]').onclick = async () => {
     if (!(await parentOk())) return;
     $('.di-link').textContent = '准备中，先把没传的照片传上去……';
     try {
-      await uploadAll().catch(() => {});
-      const { url } = await (await api('/export/link', { method: 'POST' })).json() as { url: string };
-      $('.di-link').innerHTML = `<a class="btn go" href="${esc(url)}" target="_blank" rel="noopener">⬇️ 点这里下载（10 分钟内有效）</a>`;
+      const { url, book } = await link();
+      $('.di-link').innerHTML = `<a class="btn go" href="${esc(url)}" target="_blank" rel="noopener">⬇️ 下载 zip</a> <a class="btn go" href="${esc(book)}" target="_blank" rel="noopener">🖨️ 打开后存成 PDF / 打印</a><p>链接 2 小时内有效。打开后点右下的“🖨️ PDF”，在打印窗口里选“存储为 PDF”。</p>`;
     } catch (err) { $('.di-link').textContent = ''; await fail(err); }
   };
 
