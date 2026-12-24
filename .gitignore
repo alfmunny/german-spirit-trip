@@ -162,3 +162,14 @@ vite.config.ts.timestamp-*
 # Capacitor / iOS
 ios/App/Pods/
 ios/App/App/public/
+
+# Raw map data (downloaded by scripts/build-map.mjs)
+data/raw/
+
+# Runtime data (children's photos and database) — never commit
+server/data/
+/data/app.db*
+/data/photos/
+
+# Generated narration (scripts/tts) — uploaded with `npm run audio:upload`, not committed
+public/audio/

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="德国精神之旅" />
+    <meta name="theme-color" content="#bfe0ec" />
+    <link rel="apple-touch-icon" href="icons/icon-192.png" />
+    <link rel="icon" type="image/png" href="icons/icon-192.png" />
+    <title>德国精神之旅 · Deutschlandreise</title>
+    <meta name="claude:search" content="An illustrated, game-like map of Germany for a family road trip. Pinch to zoom, tap states, rivers, mountains and cities to see bilingual Chinese and German cards, add photos and questions, and collect state coats of arms. A magic broom flies along the route while narration plays and places light up." />
+  </head>
+  <body>
+    <div id="map"></div>
+
+    <header id="topbar">
+      <div class="title">
+        <span class="t-zh">德国精神之旅</span>
+        <span class="t-de">Reise durch Deutschland</span>
+      </div>
+      <div class="pages" id="pages" title="魔法书页 / Buchseiten"></div>
+    </header>
+
+    <div id="subtitle" hidden>
+      <button class="sub-nav" id="sub-prev" aria-label="上一句">‹</button>
+      <div class="sub-body">
+        <div class="sub-main" id="sub-main"></div>
+        <div class="sub-alt" id="sub-alt"></div>
+      </div>
+      <button class="sub-nav" id="sub-next" aria-label="下一句">›</button>
+    </div>
+
+    <nav id="controls">
+      <button id="btn-play" class="primary"><span class="ico">▶</span><span class="lbl">播放第①章</span></button>
+      <button id="btn-lang" class="chip">中文</button>
+      <button id="btn-plan" class="chip">📅 <span class="txt">行程</span></button>
+      <button id="btn-people" class="chip">👥 <span class="txt">人物</span></button>
+      <button id="btn-games" class="chip">🎮 <span class="txt">小游戏</span></button>
+      <button id="btn-collection" class="chip">🏆 <span class="txt">收集册</span></button>
+      <button id="btn-crests" class="chip">🛡️ <span class="txt">州徽</span> <b id="crest-count">0/16</b></button>
+      <button id="btn-home" class="chip" aria-label="全图">🗺️</button>
+      <button id="btn-intro" class="chip" aria-label="再看开头">🎬</button>
+      <button id="btn-tour" class="chip" aria-label="飞越德国">🏔️ <span class="txt">飞越德国</span></button>
+      <button id="btn-history" class="chip" aria-label="德国历史">⏳ <span class="txt">德国历史</span></button>
+    </nav>
+
+    <aside id="card" hidden></aside>
+    <div id="modal" hidden></div>
+    <div id="toast" hidden></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

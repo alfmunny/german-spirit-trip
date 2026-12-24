@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>我们的德国旅行本</title>
+<!--
+  Travel-book export template (M6). ONE self-contained file: the server fills the JSON in
+  <script id="book-data"> (photos as data: URLs, already shrunk to ~1600 px) and sends it as
+  a download. It opens offline in any browser, turns page by page like slides (swipe, arrow
+  keys, tap the edges), and reads each page aloud with the device voice.
+  Everything below the data block is static: keep it free of external links (no CDN, no fonts).
+  The sample data here is made up. Never commit a filled-in book: the repo is public.
+-->
+<style>
+  :root { --paper: #fbf6ea; --ink: #3b3326; --soft: #8b7d63; --gold: #e8c15a; --red: #c8553d; --green: #3a9d5d; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: #2f2a22; color: var(--ink); font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif; overflow: hidden; }
+  #book { position: fixed; inset: 0; display: grid; place-items: center; }
+  .page { position: absolute; width: min(96vw, calc(92vh * 1.5)); height: min(64vw, 92vh); background: var(--paper); border-radius: 22px;
+          box-shadow: 0 20px 60px rgba(0,0,0,.45); padding: 4.2% 5%; display: none; overflow: hidden; }
+  .page.on { display: grid; animation: turn .5s ease; }
+  @keyframes turn { from { opacity: 0; transform: translateX(40px) rotateY(-8deg); } to { opacity: 1; transform: none; } }
+  .page::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: 22px;
+                 background: radial-gradient(120% 90% at 50% 40%, transparent 60%, rgba(120,90,40,.12)); }
+  h1 { font-size: clamp(28px, 5vw, 60px); line-height: 1.15; }
+  h2 { font-size: clamp(22px, 3.2vw, 40px); line-height: 1.2; }
+  .de { color: var(--soft); font-size: .62em; font-weight: 500; display: block; margin-top: .2em; }
+  p { font-size: clamp(15px, 1.75vw, 22px); line-height: 1.65; }
+  p.de-text { color: var(--soft); font-size: clamp(13px, 1.4vw, 17px); margin-top: .6em; }
+  .date { display: inline-block; background: var(--ink); color: var(--paper); border-radius: 12px; padding: .25em .8em; font-size: clamp(13px, 1.4vw, 18px); margin-bottom: .6em; }
+  .tag { display: inline-block; background: #efe4c9; border-radius: 10px; padding: .15em .6em; margin: .2em .2em 0 0; font-size: clamp(12px, 1.3vw, 16px); }
+  .tag.not { background: #eee; color: #999; }
+  img.photo { width: 100%; height: 100%; object-fit: cover; border-radius: 14px; display: block; }
+  figure { position: relative; min-height: 0; }
+  figcaption { position: absolute; left: 10px; bottom: 10px; background: rgba(255,255,255,.88); border-radius: 10px; padding: .2em .6em; font-size: clamp(12px, 1.3vw, 16px); }
+
+  /* layouts */
+  .l-cover { grid-template-columns: 1.1fr 1fr; gap: 5%; align-items: center; }
+  .l-cover .broom { font-size: clamp(60px, 10vw, 140px); }
+  .l-cover .route { margin-top: 1em; font-size: clamp(14px, 1.6vw, 20px); color: var(--soft); line-height: 1.8; }
+  .l-map { grid-template-rows: auto 1fr; }
+  .l-map svg { width: 100%; height: 100%; }
+  .l-hero { grid-template-columns: 1.25fr 1fr; gap: 4%; }
+  .l-hero .txt { display: flex; flex-direction: column; justify-content: center; overflow: auto; }
+  .l-grid { grid-template-rows: auto 1fr; gap: 3%; }
+  .l-grid .grid { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; gap: 2.5%; min-height: 0; }
+  .l-grid .grid figure:first-child { grid-row: span 2; }
+  .l-qa { grid-template-rows: auto 1fr; gap: 3%; }
+  .bubbles { display: flex; flex-direction: column; gap: 2.2%; overflow: auto; }
+  .q, .a { max-width: 78%; padding: .6em 1em; border-radius: 20px; font-size: clamp(14px, 1.6vw, 20px); line-height: 1.5; }
+  .q { align-self: flex-end; background: #dfeefc; border-bottom-right-radius: 6px; }
+  .a { align-self: flex-start; background: white; border-bottom-left-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,.06); }
+  .a::before { content: "🧹 "; }
+  .l-quote { grid-template-columns: 1fr 1fr; gap: 6%; align-items: center; }
+  .l-quote blockquote { font-size: clamp(24px, 3.6vw, 46px); line-height: 1.35; font-family: "Kaiti SC", "STKaiti", serif; }
+  .l-quote blockquote::before { content: "“"; color: var(--gold); font-size: 1.6em; line-height: 0; vertical-align: -.4em; margin-right: .1em; }
+  .l-quote .who { margin-top: 1em; color: var(--soft); font-size: clamp(14px, 1.5vw, 18px); }
+  .play { margin-top: 1em; border: 0; background: var(--gold); border-radius: 30px; padding: .6em 1.2em; font-size: clamp(14px, 1.5vw, 18px); cursor: pointer; min-height: 48px; }
+  .l-friends { grid-template-rows: auto 1fr; gap: 3%; }
+  .polas { display: flex; justify-content: center; align-items: center; gap: 4%; min-height: 0; }
+  .pola { background: white; padding: 2.5% 2.5% 4.5%; box-shadow: 0 6px 18px rgba(0,0,0,.18); width: 30%; aspect-ratio: .85; display: grid; grid-template-rows: 1fr auto; gap: 6%; }
+  .pola:nth-child(1) { transform: rotate(-4deg); } .pola:nth-child(2) { transform: rotate(3deg) translateY(-4%); } .pola:nth-child(3) { transform: rotate(-2deg); }
+  .pola span { text-align: center; font-family: "Kaiti SC", "STKaiti", serif; font-size: clamp(13px, 1.5vw, 19px); }
+  .pola img { width: 100%; height: 100%; object-fit: cover; }
+  .l-collect { grid-template-rows: auto auto 1fr; gap: 3%; }
+  .shelf { display: flex; flex-wrap: wrap; gap: 1.2%; }
+  .crest { width: 7.2%; aspect-ratio: .85; border-radius: 0 0 50% 50% / 0 0 40% 40%; display: grid; place-items: center; font-size: clamp(10px, 1.1vw, 14px); font-weight: 700; color: white; }
+  .crest.off { background: #ddd5c3 !important; color: #a99d84; }
+  .pages { display: flex; gap: 2%; }
+  .bookpage { flex: 1; background: #fff1c2; border-radius: 12px; padding: 4% 2%; text-align: center; font-size: clamp(12px, 1.3vw, 16px); box-shadow: 0 0 0 2px var(--gold); }
+  .bookpage b { display: block; font-size: 2.2em; }
+  .bookpage.off { background: #eee8db; box-shadow: none; color: #aaa; }
+  .trophies { display: flex; flex-wrap: wrap; gap: 1.5%; align-content: flex-start; }
+  .trophies span { background: white; border-radius: 14px; padding: .4em .8em; font-size: clamp(12px, 1.4vw, 17px); box-shadow: inset 0 0 0 2px var(--gold); }
+  .l-end { place-items: center; text-align: center; }
+  .stats { display: flex; gap: 3vw; justify-content: center; margin: 1.2em 0; }
+  .stats div { font-size: clamp(13px, 1.4vw, 18px); color: var(--soft); }
+  .stats b { display: block; font-size: clamp(28px, 4vw, 52px); color: var(--ink); }
+
+  /* chrome */
+  #bar { position: fixed; left: 0; right: 0; bottom: max(10px, env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 10px; z-index: 5; }
+  #bar button { min-width: 52px; min-height: 52px; border: 0; border-radius: 26px; background: rgba(255,255,255,.92); font-size: 20px; cursor: pointer; }
+  #bar .n { min-width: 90px; font-size: 16px; }
+  .edge { position: fixed; top: 0; bottom: 0; width: 12vw; z-index: 4; cursor: pointer; }
+  .edge.l { left: 0; } .edge.r { right: 0; }
+  @media print {
+    html, body { overflow: visible; background: white; }
+    #bar, .edge, .play { display: none !important; }
+    #book { position: static; display: block; }
+    .page { position: relative; display: grid !important; width: 100%; height: 100vh; page-break-after: always; box-shadow: none; border-radius: 0; animation: none; }
+  }
+</style>
+</head>
+<body>
+<div id="book"></div>
+<div class="edge l" data-go="-1"></div><div class="edge r" data-go="1"></div>
+<div id="bar">
+  <button data-go="-1" aria-label="上一页">◀</button>
+  <button id="say" aria-label="读这一页">🔊</button>
+  <button class="n" id="num">1 / 1</button>
+  <button id="lang" aria-label="语言">中文</button>
+  <button data-go="1" aria-label="下一页">▶</button>
+</div>
+
+<!-- ===== DATA: the server replaces this block. Shape documented in docs/BUILD-PLAN.md (M6). ===== -->
+<script id="book-data" type="application/json">
+{
+  "title": { "zh": "我们的德国精神之旅", "de": "Unsere Reise durch Deutschland" },
+  "dates": "2026.12.24 – 2027.01.04",
+  "child": "我",
+  "route": ["慕尼黑", "斯图加特", "美因茨", "多特蒙德", "汉诺威", "布伦瑞克", "吕贝克", "魏玛", "慕尼黑"],
+  "stops": [
+    { "name": "慕尼黑", "x": 62, "y": 88 }, { "name": "斯图加特", "x": 40, "y": 79 }, { "name": "美因茨", "x": 30, "y": 62 },
+    { "name": "多特蒙德", "x": 26, "y": 41 }, { "name": "汉诺威", "x": 46, "y": 34, "left": true }, { "name": "布伦瑞克", "x": 55, "y": 35 },
+    { "name": "吕贝克", "x": 56, "y": 14 }, { "name": "魏玛", "x": 59, "y": 52 }
+  ],
+  "pages": [
+    { "layout": "cover" },
+    { "layout": "map", "title": { "zh": "我们走过的路", "de": "Unser Weg" } },
+    { "layout": "hero", "date": "12月26日 · 星期六", "photo": "ph:print",
+      "title": { "zh": "古腾堡的印刷机", "de": "Gutenbergs Druckpresse" },
+      "body": { "zh": "今天我们从斯图加特出发，去了美因茨的古腾堡博物馆。我看到了一本很老很老的圣经，字是一个一个印上去的。小扫说，以前抄一本书要好几年！", "de": "Heute fuhren wir von Stuttgart nach Mainz ins Gutenberg-Museum. Ich habe eine uralte Bibel gesehen. Besi sagt: Früher dauerte ein Buch Jahre!" },
+      "tags": [{ "t": "📷 古腾堡博物馆" }, { "t": "🛡️ 莱茵兰-普法尔茨" }, { "t": "🏰 德意志之角", "not": true }] },
+    { "layout": "grid", "date": "12月26日", "title": { "zh": "莱茵河上的城堡", "de": "Burgen am Rhein" },
+      "photos": [{ "src": "ph:rhine", "cap": "莱茵河" }, { "src": "ph:castle", "cap": "河中间的城堡" }, { "src": "ph:car", "cap": "车窗外" }, { "src": "ph:snack", "cap": "路上的点心" }, { "src": "ph:sunset", "cap": "太阳下山了" }] },
+    { "layout": "qa", "date": "12月26日", "title": { "zh": "我问小扫", "de": "Ich frage Besi" },
+      "qa": [
+        { "q": "罗蕾莱是谁？", "a": "罗蕾莱是一个传说里的姑娘，坐在莱茵河边的大石头上梳金色的头发，还会唱好听的歌。" },
+        { "q": "为什么河中间有城堡？", "a": "以前船经过这里要交过路费，城堡就是收钱的地方。它像一条石头船，停在河中间。" },
+        { "q": "Glück auf 是什么意思？", "a": "这是矿工见面时说的话，意思是祝你平平安安地从矿井里上来。" }
+      ] },
+    { "layout": "quote", "date": "12月27日", "photo": "ph:drawing",
+      "quote": "煤炭是黑黑的石头，可是它能让火车跑起来！", "who": "我自己说的话 · 在多特蒙德", "audio": null },
+    { "layout": "friends", "date": "12月27日", "title": { "zh": "和朋友在一起", "de": "Mit Freunden" },
+      "items": [{ "src": "ph:cards", "cap": "一起玩牌" }, { "src": "ph:cookies", "cap": "烤圣诞饼干" }, { "src": "ph:snow", "cap": "堆雪人" }] },
+    { "layout": "collect", "title": { "zh": "我的收集册", "de": "Meine Sammlung" },
+      "crests": [["BY", "#3d8fd1", 1], ["BW", "#d4a017", 1], ["RP", "#c8553d", 1], ["HE", "#c8553d", 1], ["NW", "#3a9d5d", 1], ["NI", "#c8553d", 1], ["SH", "#3d6fd1", 1], ["TH", "#c8553d", 1], ["ST", "#d4a017", 1], ["HH", "#c8553d", 0], ["HB", "#c8553d", 0], ["BE", "#c8553d", 0], ["BB", "#c8553d", 0], ["MV", "#3d6fd1", 0], ["SN", "#3a9d5d", 0], ["SL", "#3d6fd1", 0]],
+      "bookPages": [["💡", "发明之页", 1], ["⚙️", "力量之页", 1], ["🧚", "童话之页", 1], ["❓", "好奇之页", 1], ["🖋️", "诗之页", 0]],
+      "trophies": ["🎧 第一个故事", "📚 故事迷", "🧙‍♂️ 认识歌德", "🛡️ 一半的德国", "📷 小侦探", "🧑‍🤝‍🧑 好朋友"] },
+    { "layout": "end", "stats": [["11", "天"], ["2100", "公里"], ["9", "枚州徽"], ["37", "个问题"], ["86", "张照片"]],
+      "text": { "zh": "魔法书回到了歌德的书房。小扫说：谢谢你，这是最棒的旅行！", "de": "Das Zauberbuch ist zurück bei Goethe. Besi sagt: Danke, das war die schönste Reise!" } }
+  ]
+}
+</script>
+
+<script>
+(() => {
+  const B = JSON.parse(document.getElementById('book-data').textContent);
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let lang = 'zh';
+
+  // Sample-only picture stand-ins ("ph:<name>"): a soft gradient with an emoji. A real book has
+  // data: URLs here instead, so this function just passes them through.
+  const PH = { print: ['#c9a66b', '#6b4f2a', '📖'], rhine: ['#7fb3d5', '#2e6f95', '🌊'], castle: ['#a3c4bc', '#4b6e64', '🏰'], car: ['#d8d2c4', '#7d7462', '🚐'],
+    snack: ['#f3d9a4', '#c98a3a', '🥨'], sunset: ['#f7b267', '#a8475e', '🌅'], drawing: ['#fff8e1', '#e8c15a', '🖍️'], cards: ['#f6c6c6', '#b0525e', '🃏'],
+    cookies: ['#f2d4a7', '#a0662e', '🍪'], snow: ['#e6f0fa', '#8fb3d9', '⛄'] };
+  const src = (s) => {
+    if (!s || !s.startsWith('ph:')) return s;
+    const [a, b, e] = PH[s.slice(3)] || ['#ddd', '#999', '📷'];
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="400" height="300" fill="url(#g)"/><text x="200" y="185" font-size="120" text-anchor="middle">${e}</text></svg>`;
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  };
+  const img = (s, cap) => `<figure><img class="photo" src="${src(s)}" alt="${esc(cap)}">${cap ? `<figcaption>${esc(cap)}</figcaption>` : ''}</figure>`;
+  const head = (p) => `<div>${p.date ? `<span class="date">${esc(p.date)}</span>` : ''}<h2>${esc(p.title?.zh)}<span class="de">${esc(p.title?.de)}</span></h2></div>`;
+
+  // Each layout returns [html, words to read aloud {zh, de}].
+  const L = {
+    cover: () => [`<div><div class="broom">🧹📕</div><h1>${esc(B.title.zh)}<span class="de">${esc(B.title.de)}</span></h1>
+      <p class="route">${esc(B.dates)}<br>${B.route.map(esc).join(' → ')}</p></div>
+      ${img('ph:drawing', '我画的魔法扫帚')}`, { zh: `${B.title.zh}。${B.route.join('，')}。`, de: B.title.de }],
+    map: (p) => {
+      const pts = B.stops.map((s) => `${s.x * 6},${s.y * 4}`);
+      const path = [...pts, pts[0]].join(' ');
+      return [`${head(p)}<svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid meet">
+        <path d="M180,20 C260,0 380,10 420,40 C470,90 440,140 470,190 C500,250 470,330 420,380 C330,400 230,395 170,370 C120,320 110,250 90,190 C70,120 120,40 180,20Z" fill="#e9dfc6" stroke="#cdbf9e" stroke-width="3"/>
+        <polyline points="${path}" fill="none" stroke="${'#c8553d'}" stroke-width="5" stroke-linejoin="round" stroke-dasharray="2 10" stroke-linecap="round"/>
+        ${B.stops.map((s, i) => `<g><circle cx="${s.x * 6}" cy="${s.y * 4}" r="${i ? 9 : 13}" fill="${i ? '#3b3326' : '#e8c15a'}" stroke="white" stroke-width="3"/>
+          <text x="${s.x * 6 + (s.left ? -14 : 14)}" y="${s.y * 4 + 6}" font-size="18" fill="#3b3326" text-anchor="${s.left ? 'end' : 'start'}">${esc(s.name)}</text></g>`).join('')}
+      </svg>`, { zh: `我们走过的路：${B.route.join('，')}。`, de: 'Unser Weg.' }];
+    },
+    hero: (p) => [`${img(p.photo)}<div class="txt">${head(p)}<p style="margin-top:.8em">${esc(p.body.zh)}</p><p class="de-text">${esc(p.body.de)}</p>
+      <div style="margin-top:1em">${(p.tags || []).map((t) => `<span class="tag ${t.not ? 'not' : ''}">${esc(t.t)}${t.not ? '（没去）' : ''}</span>`).join('')}</div></div>`,
+      { zh: `${p.title.zh}。${p.body.zh}`, de: `${p.title.de}. ${p.body.de}` }],
+    grid: (p) => [`${head(p)}<div class="grid">${p.photos.slice(0, 5).map((f) => img(f.src, f.cap)).join('')}</div>`,
+      { zh: `${p.title.zh}。${p.photos.map((f) => f.cap).join('，')}。`, de: p.title.de }],
+    qa: (p) => [`${head(p)}<div class="bubbles">${p.qa.map((x) => `<div class="q">${esc(x.q)}</div><div class="a">${esc(x.a)}</div>`).join('')}</div>`,
+      { zh: p.qa.map((x) => `我问：${x.q}小扫说：${x.a}`).join(''), de: p.title.de }],
+    quote: (p) => [`<div><span class="date">${esc(p.date)}</span><blockquote>${esc(p.quote)}</blockquote><div class="who">${esc(p.who)}</div>
+      ${p.audio ? `<button class="play" data-audio="${esc(p.audio)}">▶︎ 听我的声音</button>` : ''}</div>${img(p.photo)}`, { zh: p.quote, de: p.quote }],
+    friends: (p) => [`${head(p)}<div class="polas">${p.items.map((f) => `<div class="pola"><img src="${src(f.src)}" alt=""><span>${esc(f.cap)}</span></div>`).join('')}</div>`,
+      { zh: `${p.title.zh}：${p.items.map((f) => f.cap).join('，')}。`, de: p.title.de }],
+    collect: (p) => {
+      const lit = p.crests.filter((c) => c[2]).length, got = p.bookPages.filter((b) => b[2]).length;
+      return [`${head(p)}<div><div class="shelf">${p.crests.map(([k, c, on]) => `<div class="crest ${on ? '' : 'off'}" style="background:${c}">${k}</div>`).join('')}</div>
+        <div class="pages" style="margin-top:3%">${p.bookPages.map(([i, n, on]) => `<div class="bookpage ${on ? '' : 'off'}"><b>${on ? i : '❔'}</b>${esc(n)}</div>`).join('')}</div></div>
+        <div class="trophies">${p.trophies.map((t) => `<span>${esc(t)}</span>`).join('')}</div>`,
+        { zh: `我点亮了 ${lit} 枚州徽，找回了 ${got} 页魔法书，还得到了 ${p.trophies.length} 个成就。`, de: `${lit} Wappen, ${got} Seiten.` }];
+    },
+    end: (p) => [`<div><div style="font-size:clamp(50px,8vw,110px)">📕✨🧹</div><h1>谢谢你，小小旅行家！<span class="de">Danke, kleiner Reisender!</span></h1>
+      <div class="stats">${p.stats.map(([n, u]) => `<div><b>${esc(n)}</b>${esc(u)}</div>`).join('')}</div><p>${esc(p.text.zh)}</p><p class="de-text">${esc(p.text.de)}</p></div>`, p.text],
+  };
+
+  const book = document.getElementById('book');
+  const words = [];
+  B.pages.forEach((p) => {
+    const [html, say] = (L[p.layout] || L.hero)(p);
+    const el = document.createElement('section');
+    el.className = `page l-${p.layout}`;
+    el.innerHTML = html;
+    book.appendChild(el);
+    words.push(say);
+  });
+  const pages = [...book.children];
+  let at = Math.min(pages.length - 1, Math.max(0, Number(location.hash.slice(1)) - 1 || 0));
+  const show = () => {
+    pages.forEach((p, i) => p.classList.toggle('on', i === at));
+    document.getElementById('num').textContent = `${at + 1} / ${pages.length}`;
+    history.replaceState(null, '', '#' + (at + 1));
+    speechSynthesis?.cancel();
+  };
+  const go = (d) => { at = Math.max(0, Math.min(pages.length - 1, at + d)); show(); };
+  document.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => go(Number(b.dataset.go)));
+  addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' || e.key === ' ') go(1); if (e.key === 'ArrowLeft') go(-1); });
+  let x0 = null;
+  addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  addEventListener('touchend', (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); x0 = null; });
+
+  // Read aloud with the device voice, only with a voice of the right language.
+  const voiceFor = (l) => speechSynthesis.getVoices().find((v) => (l === 'zh' ? /^zh[-_]CN/i : /^de/i).test(v.lang));
+  document.getElementById('say').onclick = () => {
+    if (!window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(words[at][lang]);
+    u.lang = lang === 'zh' ? 'zh-CN' : 'de-DE';
+    const v = voiceFor(lang); if (v) u.voice = v;
+    u.rate = .95;
+    speechSynthesis.speak(u);
+  };
+  document.getElementById('lang').onclick = (e) => { lang = lang === 'zh' ? 'de' : 'zh'; e.target.textContent = lang === 'zh' ? '中文' : 'Deutsch'; };
+  book.addEventListener('click', (e) => { const a = e.target.closest('[data-audio]'); if (a) new Audio(a.dataset.audio).play(); });
+  show();
+})();
+</script>
+</body>
+</html>
