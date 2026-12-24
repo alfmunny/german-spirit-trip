@@ -7,6 +7,7 @@ import { momentsFor, type Moment } from '../content/moments';
 import { openMoment, addCustomMoment, getCustom } from './momentPanel';
 import { CHARACTERS, PEOPLE_GROUPS, type Character } from '../content/characters';
 import { HISTORY_FIGURES } from './historyFigures';
+import { ART_FIGURES } from './artFigures';
 import { CLUES, PAGES, PAGE_NEEDS, type Clue } from '../content/quests';
 import { TRIP } from '../content/trip';
 import { speak, stopSpeaking } from '../story/speech';
@@ -33,7 +34,7 @@ async function say(t: Bi, figure?: Element | null) {
 
 // ---------- characters ----------
 /** The drawing for a person: writers and composers in portraits.ts, history people in historyFigures.ts. */
-const figOf = (c: Character): string | undefined => FIGURES[c.id] ?? (c.history ? HISTORY_FIGURES[c.history] : undefined);
+const figOf = (c: Character): string | undefined => FIGURES[c.id] ?? (c.history ? HISTORY_FIGURES[c.history] : c.arts ? ART_FIGURES[c.arts] : undefined);
 export function openCharacters() {
   const m = modal();
   m.hidden = false;
@@ -92,13 +93,14 @@ export function openCharacter(c: Character) {
     <h2>${esc(c.name.zh)} <small>${esc(c.name.de)} · ${esc(c.years)}</small></h2>
     <p class="role">${esc(c.role.zh)}</p>
     <div class="row"><button class="btn" data-act="life">🔊 简单听听</button>
-      ${c.lifeTale && taleById(c.lifeTale) ? `<button class="btn go" data-tale="${c.lifeTale}">📖 听${ta}的一生（约 ${Math.round(minutes(taleById(c.lifeTale)!))} 分钟）</button>` : '<span class="soon">⏳ 完整的一生故事快来了</span>'}</div>
+      ${c.lifeTale && taleById(c.lifeTale) ? `<button class="btn go" data-tale="${c.lifeTale}">📖 听${ta}的一生（约 ${Math.round(minutes(taleById(c.lifeTale)!))} 分钟）</button>` : c.arts ? '' : '<span class="soon">⏳ 完整的一生故事快来了</span>'}</div>
     ${c.history ? `<div class="row"><button class="btn go" data-act="history">⏳ 在历史动画里看${ta}</button></div>` : ''}
+    ${c.arts ? `<div class="row"><button class="btn go" data-act="arts">🎨 在艺术史动画里看${ta}</button></div>` : ''}
     ${c.tune ? `<div class="row"><button class="btn go tune-btn" data-act="tune">🎵 听一小段：${esc(c.tune.title.zh)}</button></div>` : ''}
     <p class="life">${esc(c.life.zh)}</p>
     ${c.works.length ? `<h4>${(PEOPLE_GROUPS.find((g) => g.id === (c.group ?? 'writer')) ?? PEOPLE_GROUPS[0]).works.zh.replace('他', ta)}</h4>` + c.works.map((w, i) => `
       <div class="work"><button class="btn" data-work="${i}">🔊 ${esc(w.title.zh)}${w.year ? ` <small>${w.year}</small>` : ''}</button>
-      ${w.tale && taleById(w.tale) ? `<button class="btn go" data-tale="${w.tale}">📖 听完整故事（约 ${Math.round(minutes(taleById(w.tale)!))} 分钟）</button>` : c.group && c.group !== 'writer' ? '' : '<span class="soon">⏳ 完整故事快来了</span>'}
+      ${w.tale && taleById(w.tale) ? `<button class="btn go" data-tale="${w.tale}">📖 听完整故事（约 ${Math.round(minutes(taleById(w.tale)!))} 分钟）</button>` : c.arts || (c.group && c.group !== 'writer') ? '' : '<span class="soon">⏳ 完整故事快来了</span>'}
       ${c.group === 'composer' ? `<a class="btn apple-music" target="_blank" rel="noopener" href="${appleMusicUrl(c.name.de + ' ' + w.title.de)}">🎧 在 Apple Music 里听整首</a>` : ''}
       <p>${esc(w.retelling.zh)}</p></div>`).join('') : ''}
     ${knowsOf(c).length ? `<h4>🤝 ${ta}认识的人</h4><div class="knows">${knowsOf(c).map((k) => { const o = CHARACTERS.find((x) => x.id === k.id)!; return `
@@ -114,12 +116,14 @@ export function openCharacter(c: Character) {
   // Only offer the real likeness when the bundled image actually loads (never an empty frame).
   if (real) { const img = new Image(); img.onload = () => { flipBtn.hidden = false; }; img.src = real.file; }
   m.querySelector<HTMLButtonElement>('[data-act=life]')!.onclick = () => say(c.life, fig());
-  const histBtn = m.querySelector<HTMLButtonElement>('[data-act=history]');
   // Opens the film at this person's first moment; closing the film brings this card back.
-  if (histBtn) histBtn.onclick = () => {
-    m.hidden = true; stopSpeaking(); stopMusic();
-    window.dispatchEvent(new CustomEvent('besi:history', { detail: { actor: c.history, back: () => openCharacter(c) } }));
-  };
+  for (const [act, event, actor] of [['history', 'besi:history', c.history], ['arts', 'besi:arts', c.arts]] as const) {
+    const filmBtn = m.querySelector<HTMLButtonElement>(`[data-act=${act}]`);
+    if (filmBtn) filmBtn.onclick = () => {
+      m.hidden = true; stopSpeaking(); stopMusic();
+      window.dispatchEvent(new CustomEvent(event, { detail: { actor, back: () => openCharacter(c) } }));
+    };
+  }
   const tuneBtn = m.querySelector<HTMLButtonElement>('[data-act=tune]');
   if (tuneBtn && c.tune) tuneBtn.onclick = async () => {
     const f = fig(); f?.classList.add('speaking');

@@ -172,6 +172,10 @@ export interface Actor {
   hop?: [number, number];             // shift on screen in px, so people side by side don't overlap
 }
 export interface Effect { kind: 'battle' | 'emoji'; at: Spot; e?: string; delay?: number; size?: number }
+/** The film about the arts (content/artHistory.ts): small lamps, and lines between them. */
+export type Art = 'word' | 'picture' | 'music' | 'building';
+export interface FilmLight { art: Art; at: Spot; name: Bi; delay: number }
+export interface FilmLink { art: Art; from: Spot; to: Spot; delay: number }
 export type Paint = string | [region: string, color: string];
 export interface HistoryStep {
   ch: number;
@@ -188,6 +192,12 @@ export interface HistoryStep {
   actors?: Actor[];
   fx?: Effect[];
   rivers?: string[];                  // glowing rivers
+  areas?: { ring: LonLat[]; color: string; delay?: number }[];   // soft coloured patches (corners are rounded off), only in this step
+  glow?: string[];                    // other map features that light up ('mountain:harz')
+  lights?: FilmLight[];               // lamps that go on here and stay on
+  links?: FilmLink[];                 // who inspired whom
+  dark?: 'out' | 'relight';           // all lamps go out / the child lights them again
+  tune?: { notes: string; bpm: number };   // music box after the sentence
   front?: LonLat[];                   // the trenches
   sad?: boolean;                      // quieter colours
   game?: { regions: string[]; colors?: Record<string, string>; auto?: string[]; ask: Bi };  // the child colours; never blocks

@@ -13,19 +13,26 @@ const freq = (n: string) => {
 let ctx: AudioContext | null = null;
 let current: { stop: () => void } | null = null;
 
+/** Safari only lets music start after a touch: call this inside a tap, then playTune works later. */
+export function unlockMusic() {
+  ctx ??= new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+  void ctx.resume();
+}
+/** Length of a tune in seconds. */
+export const tuneSeconds = (t: { notes: string; bpm: number }) => t.notes.split(' ').reduce((s, n) => s + Number(n.split(':')[1] || 1), 0) * 60 / t.bpm;
+
 export function stopMusic() { current?.stop(); current = null; }
 
 /** Play a tune; resolves when it ends or is stopped. */
 export function playTune(notes: string, bpm = 100): Promise<void> {
   stopMusic();
   stopSpeaking();
-  ctx ??= new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-  void ctx.resume();
+  unlockMusic();
   const beat = 60 / bpm;
-  const out = ctx.createGain();
+  const out = ctx!.createGain();
   out.gain.value = 0.22;
-  out.connect(ctx.destination);
-  let t = ctx.currentTime + 0.05;
+  out.connect(ctx!.destination);
+  let t = ctx!.currentTime + 0.05;
   for (const tok of notes.trim().split(/\s+/)) {
     const [n, len] = tok.split(':');
     const d = Number(len || 1) * beat;
@@ -34,7 +41,7 @@ export function playTune(notes: string, bpm = 100): Promise<void> {
       if (!f) continue;
       // music-box tone: a bright partial over a soft triangle, quick attack, ringing decay
       for (const [type, mul, vol] of [['triangle', 1, 1], ['sine', 2, 0.25]] as const) {
-        const o = ctx.createOscillator(); const g = ctx.createGain();
+        const o = ctx!.createOscillator(); const g = ctx!.createGain();
         o.type = type; o.frequency.value = f * mul;
         g.gain.setValueAtTime(0, t);
         g.gain.linearRampToValueAtTime(vol, t + 0.01);

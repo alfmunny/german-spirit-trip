@@ -64,7 +64,7 @@ body.history.sad #map canvas { filter: saturate(.4) brightness(.93); }
 /* bottom: sentence above, play + time line below; never on top of each other */
 .h-bar, .h-paintbar { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(12px + var(--safe-b)); z-index: 9; width: min(1100px, calc(100vw - 24px)); background: rgba(255, 250, 240, .97); border-radius: 24px; box-shadow: var(--shadow); padding: 12px 18px 10px; }
 .h-text { text-align: center; cursor: pointer; min-height: 62px; }
-.h-main { font-size: 22px; font-weight: 700; line-height: 1.45; } .h-alt { font-size: 14px; opacity: .62; line-height: 1.4; margin-top: 2px; }
+.h-main { font-size: 22px; font-weight: 700; line-height: 1.45; text-wrap: balance; } .h-alt { text-wrap: balance; font-size: 14px; opacity: .62; line-height: 1.4; margin-top: 2px; }
 .h-row { display: flex; align-items: center; gap: 36px; margin-top: 6px; }
 .h-row .btn { min-width: 64px; min-height: 60px; font-size: 24px; border-radius: 20px; flex: none; }
 .h-line { position: relative; flex: 1; height: 72px; cursor: grab; touch-action: none; margin-right: 16px; outline: none; }
@@ -90,6 +90,20 @@ body.history.sad #map canvas { filter: saturate(.4) brightness(.93); }
 .h-ask > span { font-size: 26px; white-space: nowrap; } .h-ask .btn { min-width: 52px; }
 @keyframes h-in { from { opacity: 0; } to { opacity: 1; } }
 
+/* an emoji actor's card */
+.h-card .h-big { font-size: 110px; line-height: 1; display: grid; place-items: center; }
+
+/* the four kinds of lamps (film about the arts) */
+.h-arts { position: absolute; left: calc(14px + env(safe-area-inset-left, 0px)); top: calc(92px + env(safe-area-inset-top, 0px)); z-index: 8; display: flex; flex-direction: column; gap: 6px; pointer-events: auto; }
+.h-arts .btn { min-height: 48px; padding: 0 14px 0 10px; display: flex; align-items: center; gap: 7px; background: var(--paper); box-shadow: var(--shadow); font-size: 16px; }
+.h-arts i { width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px #ffe9a0; }
+.h-arts .dim { opacity: .45; }
+.arts .h-town i { display: none; }
+.arts .h-town span { top: 14px; } .arts .h-town.up span { top: -14px; } .arts .h-town.under span { top: 46px; }
+/* people stand a little above their lamps, names below them */
+.arts .h-actor:not(.h-thing) .h-puppet { bottom: 20px; } .arts .h-who { top: 22px; }
+.h-blue { display: block; font-style: normal; filter: hue-rotate(185deg) saturate(3.2); }
+
 /* who is this? */
 .h-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -58%); z-index: 12; width: min(660px, calc(100vw - 24px)); background: var(--paper); border-radius: 26px; box-shadow: 0 12px 50px rgba(40, 30, 10, .45); padding: 20px; display: flex; gap: 18px; align-items: center; }
 .h-card .figure { flex: none; width: 170px; height: 221px; }
@@ -112,4 +126,4 @@ body.history.sad #map canvas { filter: saturate(.4) brightness(.93); }
   .h-name b { font-size: 15px; } .h-name small { font-size: 10px; } .h-town b { font-size: 13px; }
   .h-card { flex-direction: column; text-align: center; } .h-card .figure { width: 110px; height: 143px; }
 }
-@media (max-width: 700px) { .h-marks small, .h-marks span:not(.now) em { display: none; } }
+@media (max-width: 700px) { .h-arts span, .h-top [data-h=other] span { display: none; } .h-arts { top: 76px; } .h-marks small, .h-marks span:not(.now) em { display: none; } }
