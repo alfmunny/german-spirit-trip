@@ -3,6 +3,8 @@
 // to replay the sentence. Used for place tales (童话/传说) and writers' works.
 import type { Tale } from '../content/tales';
 import { speak, stopSpeaking } from '../story/speech';
+import { poemsFor } from '../content/poems';
+import { openPoem } from './poemPlayer';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 let token = 0;   // bumps on every stop, so an old reading chain never continues
@@ -17,6 +19,7 @@ export function openTale(t: Tale, lang: 'zh' | 'de' = 'zh', onClose?: () => void
     <button class="card-close" aria-label="关闭">✕</button>
     <div class="tale-title">${esc(t.title.zh)} <small>${esc(t.title.de)}</small></div>
     <div class="tale-kind">${t.kind === 'life' ? '👤 一生' : t.kind === 'work' ? '📚 作品' : t.kind === 'legend' ? '🏰 传说' : '📖 童话'} · 约 ${Math.max(1, Math.round(minutes(t)))} 分钟 · ${esc(t.source.zh)}</div>
+    ${poemsFor(t.id).length ? `<div class="tale-poems">${poemsFor(t.id).map((p) => `<button class="p-chip poem-go" data-poem="${p.id}">📜 原诗：${esc(p.title.de)}</button>`).join('')}</div>` : ''}
     ${t.chapters ? `<div class="tale-chapters">${t.chapters.map((c, k) => `<button class="p-chip" data-ch="${c.at}">${k + 1}. ${esc(c.title.zh)}</button>`).join('')}</div>` : ''}
     <div class="tale-pic" aria-hidden="true"></div>
     <div class="tale-text"><div class="tale-main"></div><div class="tale-alt"></div></div>
@@ -86,6 +89,10 @@ export function openTale(t: Tale, lang: 'zh' | 'de' = 'zh', onClose?: () => void
     jump(i);
   };
   layer.querySelectorAll<HTMLButtonElement>('[data-ch]').forEach((b) => b.onclick = () => { playing = true; $('[data-act=play]').textContent = '⏸'; jump(Number(b.dataset.ch)); });
+  layer.querySelectorAll<HTMLButtonElement>('[data-poem]').forEach((b) => b.onclick = () => {
+    playing = false; stopTale(); $('[data-act=play]').textContent = '▶';
+    openPoem(poemsFor(t.id).find((p) => p.id === b.dataset.poem)!);
+  });
   $('.tale-text').onclick = () => jump(i);   // tap the sentence to hear it again
   show();
   run();

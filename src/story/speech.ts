@@ -16,15 +16,16 @@ if (synth) {
 /** Chrome fills the voice list a moment after the page loads. Speaking before that lets the
  *  browser fall back to its default (English) voice, which reads Chinese as pinyin-like noise.
  *  So the first sentence waits for the list (at most ~3 s). */
+let waitedOnce = false;
 function voicesReady(): Promise<void> {
-  if (!synth) return Promise.resolve();
+  if (!synth || waitedOnce) return Promise.resolve();
   if (!voices.length) voices = synth.getVoices();
   if (voices.length) return Promise.resolve();
   return new Promise((res) => {
     const t0 = Date.now();
     const poll = () => {
       voices = synth.getVoices();
-      if (voices.length || Date.now() - t0 > 3000) res(); else setTimeout(poll, 100);
+      if (voices.length || Date.now() - t0 > 3000) { waitedOnce = true; res(); } else setTimeout(poll, 100);
     };
     poll();
   });

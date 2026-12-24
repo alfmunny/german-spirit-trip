@@ -392,3 +392,20 @@ label.btn { display: inline-flex; align-items: center; cursor: pointer; }
 .trophy-pop .tp-ico { font-size: 36px; }
 .trophy-pop small { display: block; opacity: 0.7; }
 @media (max-width: 600px) { .col-sum, .col-pages { grid-template-columns: repeat(3, 1fr); } }
+
+/* original poems */
+.tale-poems { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.poem-go { background: #fff1c2; box-shadow: inset 0 0 0 2px #e8c15a; }
+.poem-layer { z-index: 31; }
+.poem { display: flex; flex-direction: column; align-items: stretch; text-align: left; height: calc(100vh - 40px); }
+.poem-bar { display: flex; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+.poem-body { overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 4px 2px 10px; }
+.poem-st { background: white; border-radius: 16px; padding: 12px 14px; box-shadow: inset 0 0 0 2px #eadfc6; transition: box-shadow .2s, background .2s; }
+.poem-st.on { box-shadow: inset 0 0 0 3px #e8c15a; background: #fffaf0; }
+.poem-de { display: flex; flex-direction: column; align-items: flex-start; }
+.poem-line { background: transparent; text-align: left; font-size: 19px; line-height: 1.35; padding: 2px 6px; min-height: 48px; border-radius: 8px; font-family: Georgia, "Times New Roman", serif; }
+.poem-line:active { background: #fff1c2; }
+.poem-zh { margin-top: 8px; font-size: 15px; line-height: 1.55; color: #5d533f; }
+.poem-st-btns { display: flex; gap: 8px; margin-top: 8px; }
+.poem-st-btns .p-chip { min-height: 48px; }
+.poem-src { font-size: 12px; opacity: 0.55; margin-top: 6px; }
