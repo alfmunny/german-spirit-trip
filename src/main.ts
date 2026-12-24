@@ -166,10 +166,12 @@ async function boot() {
     if (player.isPlaying) player.jump(player.cueIndex);
   };
   $('btn-home').onclick = () => { map.fit(); map.select(null); closeCard(); };
-  $('btn-crests').onclick = () => openCrestBook();
-  $('btn-collection').onclick = () => openCollection({ pages: allPages, openCrests: openCrestBook, lang: () => lang });
-  $('btn-people').onclick = () => openCharacters();
-  $('btn-plan').onclick = () => openPlan(async () => (renderPages(await allPages()), void announceTrophies(allPages)), (id) => {
+  /** Opening a book or page pauses the chapter, so two readings never overlap. Returns false. */
+  const pauseStory = () => { if (player.isPlaying) player.pause(); return false; };
+  $('btn-crests').onclick = () => pauseStory() || openCrestBook();
+  $('btn-collection').onclick = () => pauseStory() || openCollection({ pages: allPages, openCrests: openCrestBook, lang: () => lang });
+  $('btn-people').onclick = () => pauseStory() || openCharacters();
+  $('btn-plan').onclick = () => pauseStory() || openPlan(async () => (renderPages(await allPages()), void announceTrophies(allPages)), (id) => {
     const f = map.features.get(id);
     if (!f) return;
     const [x, y] = map.anchorOf(f);

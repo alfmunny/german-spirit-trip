@@ -11,6 +11,9 @@ import { TRIP } from '../content/trip';
 import { speak, stopSpeaking } from '../story/speech';
 import { FIGURES, REAL_PORTRAITS } from './portraits';
 import { playTune, stopMusic } from './musicBox';
+
+/** Apple Music search link (opens the Music app on iPad/Mac); a search avoids hard-coding album ids. */
+const appleMusicUrl = (q: string) => `https://music.apple.com/de/search?term=${encodeURIComponent(q.replace(/[„“”"()]/g, ' ').replace(/\s+/g, ' ').trim())}`;
 import * as store from '../store';
 import { taleById } from '../content/tales';
 import { openTale, minutes } from './talePlayer';
@@ -84,6 +87,7 @@ function openCharacter(c: Character) {
     ${c.works.length ? `<h4>${c.group === 'composer' ? '🎵 他的音乐' : '📚 他的作品（儿童版）'}</h4>` + c.works.map((w, i) => `
       <div class="work"><button class="btn" data-work="${i}">🔊 ${esc(w.title.zh)}${w.year ? ` <small>${w.year}</small>` : ''}</button>
       ${w.tale && taleById(w.tale) ? `<button class="btn go" data-tale="${w.tale}">📖 听完整故事（约 ${Math.round(minutes(taleById(w.tale)!))} 分钟）</button>` : c.group === 'composer' ? '' : '<span class="soon">⏳ 完整故事快来了</span>'}
+      ${c.group === 'composer' ? `<a class="btn apple-music" target="_blank" rel="noopener" href="${appleMusicUrl(c.name.de + ' ' + w.title.de)}">🎧 在 Apple Music 里听整首</a>` : ''}
       <p>${esc(w.retelling.zh)}</p></div>`).join('') : ''}
     ${knowsOf(c).length ? `<h4>🤝 他认识的人</h4><div class="knows">${knowsOf(c).map((k) => { const o = CHARACTERS.find((x) => x.id === k.id)!; return `
       <div class="know"><button class="know-who" data-person="${o.id}"><span class="know-fig">${FIGURES[o.id] ?? o.icon}</span><b>${esc(o.name.zh)}</b></button>
