@@ -91,6 +91,7 @@ export const CHARACTERS: Character[] = [
     places: ['city:mainz', 'poi:gutenberg-museum'],
     role: T('发明家。在美因茨帮小扫看出：魔法书是印出来的！', 'Erfinder. Zeigt Besi in Mainz, dass das Zauberbuch gedruckt ist.'),
     appears: [{ chapter: 1, date: '2026-12-26', how: T('在古腾堡博物馆，他教小扫怎么认金属小字母。', 'Im Museum zeigt er Besi die kleinen Metallbuchstaben.') }],
+    lifeTale: 'life:gutenberg',
     life: T('很久很久以前，书都是用手一个字一个字抄的，一本书要抄好几年。古腾堡在美因茨想出一个办法：做很多金属小字母，排在一起，涂上墨，压在纸上。这样一下子就能印出很多页。从那以后，书变多了，很多人都能读书了。',
             'Früher schrieb man Bücher mit der Hand ab. Gutenberg goss kleine Buchstaben aus Metall, setzte sie zusammen und druckte. So gab es plötzlich viele Bücher.'),
     works: [
