@@ -44,7 +44,7 @@ export function collect(): Line[] {
   for (const x of RIVER_INFO) add('cards', x.facts);
   for (const x of Object.values(RIVER_FLOW)) add('cards', x.story);
   for (const t of TALES) {
-    const g = t.kind === 'work' ? 'works' : t.kind === 'legend' ? 'legends' : 'tales';
+    const g = t.kind === 'work' ? 'works' : t.kind === 'life' ? 'people' : t.kind === 'legend' ? 'legends' : 'tales';
     add(g, t.title);
     t.scenes.forEach((s) => add(g, s));
   }

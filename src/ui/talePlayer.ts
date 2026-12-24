@@ -16,7 +16,8 @@ export function openTale(t: Tale, lang: 'zh' | 'de' = 'zh', onClose?: () => void
   layer.innerHTML = `<div class="tale">
     <button class="card-close" aria-label="关闭">✕</button>
     <div class="tale-title">${esc(t.title.zh)} <small>${esc(t.title.de)}</small></div>
-    <div class="tale-kind">${t.kind === 'work' ? '📚 作品' : t.kind === 'legend' ? '🏰 传说' : '📖 童话'} · 约 ${Math.max(1, Math.round(minutes(t)))} 分钟 · ${esc(t.source.zh)}</div>
+    <div class="tale-kind">${t.kind === 'life' ? '👤 一生' : t.kind === 'work' ? '📚 作品' : t.kind === 'legend' ? '🏰 传说' : '📖 童话'} · 约 ${Math.max(1, Math.round(minutes(t)))} 分钟 · ${esc(t.source.zh)}</div>
+    ${t.chapters ? `<div class="tale-chapters">${t.chapters.map((c, k) => `<button class="p-chip" data-ch="${c.at}">${k + 1}. ${esc(c.title.zh)}</button>`).join('')}</div>` : ''}
     <div class="tale-pic" aria-hidden="true"></div>
     <div class="tale-text"><div class="tale-main"></div><div class="tale-alt"></div></div>
     <div class="tale-bar"><div class="tale-progress"></div></div>
@@ -38,6 +39,10 @@ export function openTale(t: Tale, lang: 'zh' | 'de' = 'zh', onClose?: () => void
     $('.tale-pic').classList.remove('pop'); void $('.tale-pic').offsetWidth; $('.tale-pic').classList.add('pop');
     $('.tale-main').textContent = sc[lang];
     $('.tale-alt').textContent = sc[lang === 'zh' ? 'de' : 'zh'];
+    layer.querySelectorAll<HTMLElement>('[data-ch]').forEach((b, k, all) => {
+      const next = all[k + 1] ? Number(all[k + 1].dataset.ch) : Infinity;
+      b.classList.toggle('on', i >= Number(b.dataset.ch) && i < next);
+    });
     $('.tale-progress').style.width = `${((i + 1) / t.scenes.length) * 100}%`;
   };
   const run = async () => {
@@ -79,6 +84,7 @@ export function openTale(t: Tale, lang: 'zh' | 'de' = 'zh', onClose?: () => void
     $('[data-act=lang]').textContent = lang === 'zh' ? '中文' : 'Deutsch';
     jump(i);
   };
+  layer.querySelectorAll<HTMLButtonElement>('[data-ch]').forEach((b) => b.onclick = () => { playing = true; $('[data-act=play]').textContent = '⏸'; jump(Number(b.dataset.ch)); });
   $('.tale-text').onclick = () => jump(i);   // tap the sentence to hear it again
   show();
   run();

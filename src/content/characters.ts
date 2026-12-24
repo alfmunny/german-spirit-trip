@@ -34,6 +34,7 @@ export interface Character {
   role: Bi;               // how they appear in our story
   appears: { chapter?: number; date?: string; how: Bi }[];
   life: Bi;               // short life story for a 6-year-old
+  lifeTale?: string;      // id in tales.ts: the long life story, played like a full story
   works: Work[];
   quotes?: { text: Bi; source: string }[];
   note?: string;          // for parents / content authors
@@ -49,16 +50,17 @@ export const CHARACTERS: Character[] = [
       { chapter: 2, how: T('每找回一页，就收到歌德的一封信和下一条提示。', 'Nach jeder Seite kommt ein Brief mit dem nächsten Hinweis.') },
       { chapter: 5, date: '2027-01-03', how: T('在歌德-席勒像前见面，孩子把书还给他。', 'Treffen am Denkmal: Die Kinder geben ihm das Buch zurück.') },
     ],
+    lifeTale: 'life:goethe',
     life: T('歌德小时候住在法兰克福，最爱看木偶戏。他长大后来到魏玛，一住就是五十多年。他写诗、写故事，还研究石头、植物和颜色。他是德国最有名的作家，德国的语言学校就叫“歌德学院”。',
             'Goethe wuchs in Frankfurt auf und liebte das Puppentheater. Später lebte er über 50 Jahre in Weimar. Er schrieb Gedichte und Geschichten und erforschte Steine, Pflanzen und Farben.'),
     works: [
       { title: T('魔法师的学徒', 'Der Zauberlehrling'), year: 1797, tale: 'tale:zauberlehrling',
         retelling: T('老魔法师出门了，小学徒想偷个懒。他念了一句咒语，让扫帚去挑水。扫帚挑啊挑，水越来越多，可学徒忘了让它停下的咒语！他把扫帚劈成两半，结果变成了两把扫帚一起挑水。最后老魔法师回来，一句话就让扫帚停了。学徒明白了：还没学会的魔法，不要乱用。这把扫帚，就是我们的小扫！',
                         'Der alte Meister ist fort. Der Lehrling lässt den Besen Wasser holen, vergisst aber das Wort zum Aufhören. Es wird immer mehr Wasser! Erst der Meister macht dem Spuk ein Ende. Der Besen ist unser Besi!') },
-      { title: T('野玫瑰', 'Heidenröslein'), year: 1771,
+      { title: T('野玫瑰', 'Heidenröslein'), year: 1771, tale: 'tale:heidenroeslein',
         retelling: T('一个男孩在草地上看见一朵小红玫瑰，好漂亮。他想摘下它，玫瑰说：“你摘我，我就扎你。”这首小诗后来被写成了歌，德国的小朋友都会唱。',
                         'Ein Junge sieht ein Röslein auf der Heide. „Ich steche dich“, sagt das Röslein. Das kleine Gedicht wurde ein bekanntes Lied.') },
-      { title: T('浮士德（简单说）', 'Faust (ganz kurz)'),
+      { title: T('浮士德', 'Faust'), year: 1831, tale: 'tale:faust',
         retelling: T('浮士德是个什么都想知道的博士。为了知道世界上所有的秘密，他和一个狡猾的魔鬼打了个赌。歌德写这个故事写了差不多六十年！等你长大可以自己读。',
                         'Faust will alles wissen und wettet mit einem listigen Teufel. Goethe schrieb fast 60 Jahre daran.') },
     ],

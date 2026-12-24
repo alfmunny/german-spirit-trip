@@ -8,7 +8,8 @@ export interface Scene { pic: string; zh: string; de: string }
 export interface Tale {
   id: string;                     // 'tale:rattenfaenger'
   title: Bi;
-  kind: 'fairytale' | 'legend' | 'work';
+  kind: 'fairytale' | 'legend' | 'work' | 'life';
+  chapters?: { at: number; title: Bi }[];   // scene index where each chapter starts (life stories)
   places: string[];               // map features that show the 📖 badge and the play button
   person?: string;                // 'person:goethe' for works
   source: Bi;                     // where the story comes from
@@ -216,7 +217,9 @@ export const TALES: Tale[] = [
 ];
 
 import { LEGENDS } from './legends';
-TALES.push(...LEGENDS);
+import { WORKS } from './works';
+import { LIVES } from './lives';
+TALES.push(...LEGENDS, ...WORKS, ...LIVES);
 
 export const talesFor = (placeId: string) => TALES.filter((t) => t.places.includes(placeId));
 export const taleById = (id: string) => TALES.find((t) => t.id === id);

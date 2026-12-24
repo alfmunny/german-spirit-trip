@@ -62,11 +62,12 @@ function openCharacter(c: Character) {
     <div class="row center"><button class="btn" data-act="flip" hidden>🔄 看真实的样子</button></div>
     <h2>${esc(c.name.zh)} <small>${esc(c.name.de)} · ${esc(c.years)}</small></h2>
     <p class="role">${esc(c.role.zh)}</p>
-    <div class="row"><button class="btn go" data-act="life">🔊 听他的故事</button></div>
+    <div class="row"><button class="btn" data-act="life">🔊 简单听听</button>
+      ${c.lifeTale && taleById(c.lifeTale) ? `<button class="btn go" data-tale="${c.lifeTale}">📖 听他的一生（约 ${Math.round(minutes(taleById(c.lifeTale)!))} 分钟）</button>` : '<span class="soon">⏳ 完整的一生故事快来了</span>'}</div>
     <p class="life">${esc(c.life.zh)}</p>
     ${c.works.length ? `<h4>📚 他的作品（儿童版）</h4>` + c.works.map((w, i) => `
       <div class="work"><button class="btn" data-work="${i}">🔊 ${esc(w.title.zh)}${w.year ? ` <small>${w.year}</small>` : ''}</button>
-      ${w.tale && taleById(w.tale) ? `<button class="btn go" data-tale="${w.tale}">📖 听完整故事（约 ${Math.round(minutes(taleById(w.tale)!))} 分钟）</button>` : ''}
+      ${w.tale && taleById(w.tale) ? `<button class="btn go" data-tale="${w.tale}">📖 听完整故事（约 ${Math.round(minutes(taleById(w.tale)!))} 分钟）</button>` : '<span class="soon">⏳ 完整故事快来了</span>'}
       <p>${esc(w.retelling.zh)}</p></div>`).join('') : ''}
     <div class="row"><button class="btn" disabled title="需要服务器">🎤 问问他（等服务器装好）</button></div>
   </div>`;
