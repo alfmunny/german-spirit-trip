@@ -432,3 +432,20 @@ function crestSvg(s: StateInfo, state: 'lit' | 'passed' | 'off', size: number) {
 }
 
 boot();
+
+// Keep the bottom toolbar on one row and the subtitle above it (any screen, any extra buttons).
+function fitControls() {
+  const bar = document.getElementById('controls');
+  if (!bar) return;
+  const fit = () => {
+    bar.classList.remove('compact');
+    if (bar.scrollWidth > bar.clientWidth + 1) bar.classList.add('compact');
+    document.documentElement.style.setProperty('--ctrl-h', `${bar.offsetHeight}px`);
+  };
+  new ResizeObserver(fit).observe(bar);
+  new MutationObserver(fit).observe(bar, { childList: true, subtree: true, characterData: true });
+  window.addEventListener('resize', fit);
+  fit();
+}
+fitControls();
+

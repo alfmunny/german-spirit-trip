@@ -386,8 +386,12 @@ export class MapView {
   private addLabel(feature: string | undefined, name: Bi, x: number, y: number, style: TextStyleOptions, minZ: number, maxZ?: number, ox = 0, oy = 0) {
     const size = (style.fontSize as number) ?? 12;
     const t = new Text({
-      text: name.zh + '\n' + name.de,
-      style: { fontFamily: FONT, align: 'center', lineHeight: size * 2.3, stroke: { color: 0xffffff, width: 4, join: 'round' }, ...style, fontSize: size * 2 },
+      // Chinese on top; German smaller underneath (user, 12/24).
+      text: name.zh + '\n<de>' + name.de + '</de>',
+      style: {
+        fontFamily: FONT, align: 'center', lineHeight: size * 2.15, stroke: { color: 0xffffff, width: 4, join: 'round' }, ...style, fontSize: size * 2,
+        tagStyles: { de: { fontSize: Math.round(size * 2 * 0.72), fontWeight: '400' } },
+      },
       resolution: 1.5,
     });
     t.anchor.set(0.5, 0);
@@ -439,12 +443,79 @@ export class MapView {
         node.visible = rank <= 2 || z >= (this.tales.has(id) ? 1.2 : 2.0) || this.lit.has(id);
       }
     }
+    this.declutter(s, k * s);
     if (force || Math.abs(s / this.lastStrokeScale - 1) > 0.12) {
       this.lastStrokeScale = s;
       this.redrawStates();
       this.redrawWater();
       this.redrawLit();
       this.redrawRoute();
+    }
+  }
+
+  /** Priority of a label when two would overlap: higher wins, the other moves or hides. */
+  private labelRank(l: Label): number {
+    const id = l.feature ?? '';
+    let r = 5;
+    const f = this.features.get(id);
+    if (f?.kind === 'city') r = [0, 100, 80, 60][(f.data as { rank: number }).rank] ?? 60;
+    else if (f?.kind === 'poi') r = this.tales.has(id) ? 58 : 50;
+    else if (f?.kind === 'river') r = 35;
+    else if (f?.kind === 'mountain') r = 30;
+    else if (f?.kind === 'peak') r = 25;
+    else if (f?.kind === 'state') r = 10;
+    if (this.selected === id) r += 2000;
+    else if (this.lit.has(id)) r += 1000;
+    return r;
+  }
+
+  /**
+   * Keep map labels from sitting on top of each other or on a place icon.
+   * Works in screen pixels (labels have a fixed on-screen size): labels are placed by rank;
+   * a point label tries below, above, right and left of its point, and hides if all four collide.
+   * Selected or lit labels always show.
+   */
+  private declutter(s: number, m: number) {
+    type R = { x0: number; y0: number; x1: number; y1: number; f?: string; icon?: boolean };
+    const placed: R[] = [];
+    const hit = (r: R, area = false) => placed.some((o) => o.f !== r.f && !(area && o.icon) && r.x0 < o.x1 && r.x1 > o.x0 && r.y0 < o.y1 && r.y1 > o.y0);
+    // Visible place icons are obstacles for every label but their own.
+    for (const [id, node] of this.pointNodes) {
+      if (!node.visible) continue;
+      const f = this.features.get(id)!;
+      const rad = f.kind === 'city' ? 8 * m : Number(node.label) * 0.62 * m;
+      const x = node.position.x * s, y = node.position.y * s;
+      placed.push({ x0: x - rad, y0: y - rad, x1: x + rad, y1: y + rad, f: id, icon: true });
+    }
+    const vis = this.labels.filter((l) => l.text.visible).map((l) => ({ l, rank: this.labelRank(l) }));
+    vis.sort((a, b) => b.rank - a.rank);
+    const pad = 2;
+    for (const { l, rank } of vis) {
+      const t = l.text;
+      const w = t.width * s, h = t.height * s;
+      const px = l.x * s, py = l.y * s;
+      const node = l.feature ? this.pointNodes.get(l.feature) : undefined;
+      // Candidate top-centre positions in screen pixels.
+      const cands: [number, number][] = [[px + l.ox * m, py + l.oy * m]];
+      if (node && l.ox === 0 && l.oy > 0) {
+        const f = this.features.get(l.feature!)!;
+        const rad = f.kind === 'city' ? 8 * m : Number(node.label) * 0.62 * m;
+        cands.push([px, py - rad - h - 2], [px + rad + 4 + w / 2, py - h / 2], [px - rad - 4 - w / 2, py - h / 2]);
+      }
+      // State names are area labels: they may cross a small icon, and can slide up or down a little.
+      const area = this.features.get(l.feature ?? '')?.kind === 'state';
+      if (area) cands.push([cands[0][0], cands[0][1] - h * 0.9], [cands[0][0], cands[0][1] + h * 0.9]);
+      let chosen: [number, number] | undefined;
+      for (const [cx, cy] of cands) {
+        const r: R = { x0: cx - w / 2 - pad, y0: cy - pad, x1: cx + w / 2 + pad, y1: cy + h + pad, f: l.feature };
+        if (!hit(r, area)) { chosen = [cx, cy]; placed.push(r); break; }
+      }
+      if (!chosen && rank >= 1000) {
+        chosen = cands[0];
+        placed.push({ x0: chosen[0] - w / 2, y0: chosen[1], x1: chosen[0] + w / 2, y1: chosen[1] + h, f: l.feature });
+      }
+      if (chosen) t.position.set(chosen[0] / s, chosen[1] / s);
+      else t.visible = false;
     }
   }
 
