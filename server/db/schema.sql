@@ -85,6 +85,13 @@ CREATE TABLE IF NOT EXISTS photos (
   server_seq  INTEGER NOT NULL DEFAULT 0
 );
 
+-- Ids of photos, recordings, drawings and questions the family deleted. The content itself is
+-- gone; the id stays so a late upload or answer can't bring it back.
+CREATE TABLE IF NOT EXISTS deleted_items (
+  id          TEXT PRIMARY KEY,
+  deleted_at  INTEGER NOT NULL
+);
+
 -- Every "问问小扫" question and its answer. These ARE the child's notes.
 CREATE TABLE IF NOT EXISTS qa (
   id                   TEXT PRIMARY KEY,

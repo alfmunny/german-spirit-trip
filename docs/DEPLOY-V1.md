@@ -84,6 +84,17 @@ Fly.io 上的一台小机器（法兰克福 fra）
 
 > `POST /api/photos`（multipart）：照片用 `sharp` 转成最长边 2000 的 JPEG + 400 的缩略图，存 `/data/photos/<id>.jpg`；录音原样存 `/data/audio/<id>.<ext>`。SQLite 的 `photos` 表只存 id、文件名、`kind`（photo / audio / drawing）、feature_id、时间。前端仍然先存 IndexedDB，有网时后台上传（简单的 outbox：失败就下次再试）。
 
+**S4 也要能删除（用户 12/24）：** 每张照片、每段录音、每幅画、每个提问都能删。
+
+> `DELETE /api/photos/:id`（照片、录音、画都走这一个）和 `DELETE /api/questions/:id`：删 SQLite 里的那一行，也删 `/data/` 下的文件和缩略图。
+>
+> 前端在 iPad 上删除时会发 `window` 事件 `besi:deleted`，`detail = { kind: 'photo'|'voice'|'drawing'|'question', id?, featureId?, key?, at, time? }`（见 `src/ui/confirmDelete.ts`）。sync 层收到后：
+> - 已经上传的：把“删除”放进 outbox，有网时调用上面的 DELETE；没网时先记下来，有网了再删，删除也要能重试。
+> - 还没上传的：直接从 outbox 里拿掉，不再上传。
+>
+> 问小扫面板（`src/ui/ask*`）和笔记列表里，每条提问也要有 🗑️，删之前先确认（可以直接用 `confirmDelete()`），回答和录音一起删。删掉的提问、照片不写进日记，也不放进旅行书导出。
+> 删除线索照片**不会**收回已经拿到的星星和书页。
+
 ### S5 · 备份（约 20 分钟）
 
 > `POST /api/admin/backup`（需要令牌）：用 better-sqlite3 的 `db.backup()` 写到 `/data/backups/YYYY-MM-DD.db`，只留最近 7 份。服务器启动后每天 03:00（Europe/Berlin）自动做一次。

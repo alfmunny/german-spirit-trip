@@ -6,6 +6,42 @@ import { getPhoto, kvGet, kvSet, photoKeys } from '../store';
 import { getNotes } from '../ui/momentPanel';
 
 interface Item { key: string; kind: 'photo' | 'audio' | 'drawing'; featureId?: string; qaId?: string; at?: number; load: () => Promise<{ blob: Blob; at: number; featureId?: string } | undefined> }
+// ---- deletions: remembered on the iPad until the server has done them ----
+interface Gone { path: 'photos' | 'questions'; id: string }
+const getGone = async () => (await kvGet<Gone[]>('deletes')) ?? [];
+let chain: Promise<unknown> = Promise.resolve();
+const changeGone = (f: (all: Gone[]) => Gone[]) => (chain = chain.catch(() => {}).then(async () => kvSet('deletes', f(await getGone()))));
+const goneKeys = new Set<string>();      // deleted since the app started, maybe while being sent
+
+/** Delete something on the server, now or when there is a network again. */
+export async function deleteOnServer(path: Gone['path'], id: string) {
+  await changeGone((all) => all.some((x) => x.id === id) ? all : [...all, { path, id }]);
+  void flushDeletes();
+}
+export async function flushDeletes() {
+  if (!navigator.onLine || !(await getToken())) return;
+  for (const g of await getGone()) {
+    try { await api(`/${g.path}/${g.id}`, { method: 'DELETE' }); }
+    catch (e) { if (!(e instanceof ApiError) || e.status !== 400) return; }   // try again later
+    await changeGone((all) => all.filter((x) => x.id !== g.id));
+  }
+}
+/** Which local thing belongs to a server id, e.g. 'photo:12'. */
+export const localKey = async (id: string) => Object.entries(await getSent()).find(([, s]) => s.id === id)?.[0];
+
+async function onDeleted(d: { kind: string; id?: number | string; key?: string; at: number }) {
+  if (d.kind === 'question') {
+    if (typeof d.id !== 'string') return;     // an old written note, never sent
+    goneKeys.add(`qa:${d.id}`);
+    await deleteOnServer('questions', d.id);  // takes its recording along
+    return;
+  }
+  const key = d.kind === 'photo' ? `photo:${d.id}` : `${d.kind}:${d.key}:${d.at}`;
+  goneKeys.add(key);
+  const s = (await getSent())[key];
+  if (s) await deleteOnServer('photos', s.id);
+}
+
 interface Sent { id: string; done?: number; tries?: number }
 const getSent = async () => (await kvGet<Record<string, Sent>>('uploads')) ?? {};
 
@@ -27,7 +63,7 @@ async function items(): Promise<Item[]> {
 export async function uploadStatus() {
   const sent = await getSent();
   const all = await items();
-  return { done: all.filter((i) => sent[i.key]?.done).length, total: all.length };
+  return { done: all.filter((i) => sent[i.key]?.done).length, total: all.length, deleting: (await getGone()).length };
 }
 /** Server id of something already uploaded, e.g. 'photo:12'. */
 export const serverId = async (key: string) => { const s = (await getSent())[key]; return s?.done ? s.id : undefined; };
@@ -37,13 +73,14 @@ export function uploadAll(): Promise<void> { return (running ??= run().finally((
 
 async function run() {
   if (!navigator.onLine || !(await getToken())) return;
+  await flushDeletes();
   for (const it of await items()) {
     const sent = await getSent();
     const s = (sent[it.key] ??= { id: crypto.randomUUID() });
     if (s.done || (s.tries ?? 0) >= 5) continue;
     await kvSet('uploads', sent);                 // remember the id first: a repeat uses the same one
     const x = await it.load();
-    if (!x) continue;
+    if (!x || goneKeys.has(it.key)) continue;
     const form = new FormData();
     form.set('id', s.id); form.set('kind', it.kind); form.set('takenAt', String(x.at));
     const f = it.featureId ?? x.featureId;
@@ -53,6 +90,7 @@ async function run() {
     try {
       await api('/photos', { method: 'POST', body: form });
       s.done = Date.now();
+      if (goneKeys.has(it.key)) await deleteOnServer('photos', s.id);
     } catch (e) {
       // Only a file the server refuses counts as a try; no network or no login just waits.
       if (!(e instanceof ApiError) || ![400, 413, 415].includes(e.status)) return;
@@ -64,6 +102,7 @@ async function run() {
 
 export function startUploads() {
   const go = () => void uploadAll().catch(() => {});
+  window.addEventListener('besi:deleted', (e) => void onDeleted((e as CustomEvent).detail).catch(() => {}));
   window.addEventListener('online', go);
   document.addEventListener('visibilitychange', go);
   setInterval(go, 60_000);

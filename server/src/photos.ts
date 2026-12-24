@@ -3,11 +3,12 @@
 import type { FastifyInstance } from 'fastify';
 import multipart from '@fastify/multipart';
 import { createHash, randomUUID } from 'node:crypto';
-import { rename, writeFile } from 'node:fs/promises';
+import { rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 import { z } from 'zod';
 import type { DB } from './db.js';
+import { isDeleted } from './remove.js';
 
 const Fields = z.object({
   id: z.uuid(),
@@ -44,7 +45,8 @@ export async function registerPhotos(app: FastifyInstance, db: DB, dataDir: stri
     const f = Fields.safeParse(raw);
     if (!f.success || !buf?.length) return reply.code(400).send({ error: 'bad_request' });
     const { id, kind } = f.data;
-    if (have.get(id)) return { ok: true, id };
+    const gone = () => isDeleted(db, id) || (!!f.data.qaId && isDeleted(db, f.data.qaId));
+    if (have.get(id) || gone()) return { ok: true, id };
 
     const ext = EXT[mime] ?? 'bin';
     let file: string, thumb: string | null = null, width: number | null = null, height: number | null = null;
@@ -66,6 +68,10 @@ export async function registerPhotos(app: FastifyInstance, db: DB, dataDir: stri
         file = `photos/${id}.${ext}`;
         await put(file, buf);
       }
+    }
+    if (gone()) {      // deleted while the picture was being saved
+      for (const x of [file, thumb]) if (x) await rm(path.join(dataDir, x), { force: true });
+      return { ok: true, id };
     }
     add.run({
       id, device: req.deviceId, kind, featureId: f.data.featureId ?? null, qaId: f.data.qaId ?? null, takenAt: f.data.takenAt,

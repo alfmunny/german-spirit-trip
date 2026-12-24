@@ -2,6 +2,7 @@
 // A question asked without network waits as 'queued' and is asked again later.
 import { ApiError, api } from '../api';
 import type { Bi } from '../content/types';
+import { announceDeleted } from '../ui/confirmDelete';
 import { kvGet, kvSet } from '../store';
 
 export type Intent = 'what' | 'history' | 'meaning' | 'free';
@@ -12,6 +13,7 @@ export interface QA {
   status: 'queued' | 'answered' | 'failed';
   tries?: number;
   audio?: Blob;            // the child's own voice
+  after?: string;          // follow-up to this question
 }
 export type Outcome = 'answered' | 'offline' | 'login' | 'budget' | 'slow' | 'failed';
 export interface Reply { outcome: Outcome; zh: string; de: string }
@@ -21,11 +23,19 @@ export const allQA = async () => (await kvGet<QA[]>(KEY)) ?? [];
 let chain: Promise<unknown> = Promise.resolve();
 /** One change at a time, so two answers arriving together can't overwrite each other. */
 function change(f: (all: QA[]) => void): Promise<void> {
-  const p = chain.then(async () => { const all = await allQA(); f(all); await kvSet(KEY, all); });
+  const p = chain.then(async () => { const all = await allQA(); f(all); await kvSet(KEY, all); window.dispatchEvent(new Event('besi:questions')); });
   chain = p.catch(() => {});
   return p;
 }
 const patch = (id: string, p: Partial<QA>) => change((all) => { const q = all.find((x) => x.id === id); if (q) Object.assign(q, p); });
+
+const removed = new Set<string>();      // so an answer still on its way can't bring it back
+/** Deletes a question with its answer and recording, here and on the server. */
+export async function removeQuestion(id: string) {
+  removed.add(id);
+  await change((all) => { const i = all.findIndex((x) => x.id === id); if (i >= 0) all.splice(i, 1); });
+  announceDeleted('question', { id });
+}
 
 const SAY: Record<Exclude<Outcome, 'answered'>, Bi> = {
   offline: { zh: '现在没有网。小扫把问题记下来了，有网就回答你！', de: 'Gerade kein Netz. Besi merkt sich deine Frage!' },
@@ -40,6 +50,7 @@ const active = new Set<string>();
 
 /** Save the question, then ask. `onPart` gets the answer as it grows. */
 export async function askBesi(q: QA, onPart: (a: Bi) => void = () => {}): Promise<Reply> {
+  if (removed.has(q.id)) return say('failed');
   active.add(q.id);
   try {
     await change((all) => { if (!all.some((x) => x.id === q.id)) all.push(q); });
@@ -54,7 +65,12 @@ export async function askBesi(q: QA, onPart: (a: Bi) => void = () => {}): Promis
 }
 
 async function send(q: QA, onPart: (a: Bi) => void): Promise<Reply> {
-  const before = (await allQA()).filter((x) => x.status === 'answered' && x.at < q.at && q.at - x.at < 30 * 60_000).slice(-5);
+  const all = (await allQA()).filter((x) => x.status === 'answered' && x.id !== q.id);
+  let before = all.filter((x) => x.at < q.at && q.at - x.at < 30 * 60_000).slice(-5);
+  if (q.after) {                    // a follow-up: only the talk it belongs to
+    before = [];
+    for (let p = all.find((x) => x.id === q.after); p && before.length < 5; p = all.find((x) => x.id === p!.after)) before.unshift(p);
+  }
   let got: { zh: string; de: string; status: string } | null = null;
   try {
     const res = await api('/ask', {

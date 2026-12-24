@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { Budget, FALLBACK, MODEL } from './ai.js';
 import type { DB } from './db.js';
 import { Limiter } from './limit.js';
+import { isDeleted } from './remove.js';
 
 const short = (n: number) => z.string().trim().max(n);
 const Bi = z.object({ zh: short(300), de: short(300) });
@@ -97,6 +98,7 @@ export function registerAsk(app: FastifyInstance, db: DB, claude: Anthropic, bud
     // The same question sent again (lost connection): give the stored answer, don't pay twice.
     const old = get.get(b.id) as { status: string; zh: string; de: string } | undefined;
     if (old?.status === 'answered') return { zh: old.zh, de: old.de, done: true, status: 'answered' };
+    if (isDeleted(db, b.id)) return reply.code(410).send({ error: 'deleted' });
     if (perMinute.blocked(req.deviceId)) return reply.code(429).send({ error: 'slow_down', ...SAY.slow });
     if (!budget.left()) return { ...SAY.budget, done: true, status: 'budget' };
     perMinute.add(req.deviceId);
@@ -105,7 +107,7 @@ export function registerAsk(app: FastifyInstance, db: DB, claude: Anthropic, bud
     const raw = reply.raw;
     raw.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
     const send = (o: object) => { if (!raw.destroyed) raw.write(`data: ${JSON.stringify(o)}\n\n`); };
-    const row = (a: { zh: string; de: string } | null, status: string, model: string | null) => save.run({
+    const row = (a: { zh: string; de: string } | null, status: string, model: string | null) => !isDeleted(db, b.id) && save.run({
       id: b.id, device: req.deviceId, feature: b.context.featureId ?? null, intent: b.intent, question: questionText(b),
       context: JSON.stringify(b.context), zh: a?.zh ?? null, de: a?.de ?? null, status, model, now: Date.now(),
     });

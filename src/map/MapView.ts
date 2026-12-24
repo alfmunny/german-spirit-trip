@@ -2,6 +2,8 @@ import { Application, Container, Graphics, Text, type TextStyleOptions } from 'p
 import { Viewport } from 'pixi-viewport';
 import mapData from '../data/map.json';
 import { CITIES, MOUNTAINS, POIS, RIVER_INFO, STATES } from '../content/geo';
+import { TRIP } from '../content/trip';
+import { CLUES } from '../content/quests';
 import type { Bi, LonLat } from '../content/types';
 import { project, projectLine, WORLD_H, WORLD_W } from './projection';
 import { RIVER_FLOW, downstream } from '../content/rivers';
@@ -58,6 +60,7 @@ export class MapView {
 
   setTales(ids: Set<string>) {
     this.tales = ids;
+    this.tierCache = undefined;
     for (const id of ids) {
       const node = this.pointNodes.get(id);
       if (!node || node.getChildByLabel('tale')) continue;
@@ -360,7 +363,7 @@ export class MapView {
       const f: MapFeature = { id: 'poi:' + p.id, kind: 'poi', name: p.name, facts: p.facts, icon: p.icon, optional: p.optional, at: [x, y], data: p };
       this.features.set(f.id, f);
       this.addPoint(f, 26);
-      this.addLabel(f.id, p.name, x, y, { fontSize: 11, fill: 0x5b4b36 }, 3.2, undefined, 0, 16);
+      this.addLabel(f.id, p.name, x, y, { fontSize: 11, fill: 0x5b4b36 }, 1.0, undefined, 0, 16);
     }
   }
 
@@ -435,7 +438,10 @@ export class MapView {
       if (f.kind === 'confluence') {
         node.visible = this.lit.has(id) || this.selected === id || z >= 1.6;
       } else if (f.kind === 'poi' || f.kind === 'peak') {
-        const show = this.lit.has(id) || this.visited.has(id) || this.selected === id || z >= (f.kind === 'peak' ? 1.8 : this.tales.has(id) ? 1.0 : 1.5);
+        // Icons come in levels (user, 12/24): trip stops and story places first, clue spots and
+        // planned visits when zoomed in a little, everything else only when zoomed in more.
+        const t = f.kind === 'peak' ? 2.0 : [0, 1.0, 1.5, 2.3][this.tierOf(id)];
+        const show = this.lit.has(id) || this.visited.has(id) || this.selected === id || z >= t;
         node.visible = show;
         this.stylePoint(id, node);
       } else if (f.kind === 'city') {
@@ -443,6 +449,7 @@ export class MapView {
         node.visible = rank <= 2 || z >= (this.tales.has(id) ? 1.2 : 2.0) || this.lit.has(id);
       }
     }
+    this.spreadIcons(s, k * s);
     this.declutter(s, k * s);
     if (force || Math.abs(s / this.lastStrokeScale - 1) > 0.12) {
       this.lastStrokeScale = s;
@@ -450,6 +457,84 @@ export class MapView {
       this.redrawWater();
       this.redrawLit();
       this.redrawRoute();
+    }
+  }
+
+  private tierCache?: Map<string, number>;
+  /** 1 = trip stops and places with a full story, 2 = clue spots and planned visits, 3 = the rest. */
+  tierOf(id: string): number {
+    if (!this.tierCache) {
+      const trip = new Set(JSON.stringify(TRIP).match(/poi:[a-z-]+/g) ?? []);
+      const clues = new Set(JSON.stringify(CLUES).match(/poi:[a-z-]+/g) ?? []);
+      this.tierCache = new Map();
+      for (const [fid, f] of this.features) {
+        if (f.kind !== 'poi') continue;
+        this.tierCache.set(fid, trip.has(fid) || this.tales.has(fid) ? 1 : clues.has(fid) || !f.optional ? 2 : 3);
+      }
+    }
+    return this.tierCache.get(id) ?? 3;
+  }
+
+  private leaders?: Graphics;
+  /**
+   * Keep place icons from sitting on each other (user, 12/24: the Rhine was a pile of icons).
+   * In rank order, an icon that would overlap one already placed moves sideways (right, left,
+   * then diagonals, then further out) with a thin line back to its true spot. If there is no
+   * room even then, a lower-level icon waits until the child zooms in. Lit, visited and
+   * selected places always show. City dots stay where they are and count as obstacles.
+   */
+  private spreadIcons(s: number, m: number) {
+    if (!this.leaders) { this.leaders = new Graphics(); this.layers.places.addChildAt(this.leaders, 0); }
+    const g = this.leaders; g.clear();
+    type C = { x: number; y: number; r: number };
+    const placed: C[] = [];
+    const rects: { x0: number; y0: number; x1: number; y1: number }[] = [];
+    const free = (x: number, y: number, r: number) => placed.every((o) => Math.hypot(o.x - x, o.y - y) >= o.r + r + 3)
+      && rects.every((q) => x + r < q.x0 || x - r > q.x1 || y + r < q.y0 || y - r > q.y1);
+    // Names of the big cities keep their place: icons move out of their way.
+    for (const l of this.labels) {
+      const f = l.feature ? this.features.get(l.feature) : undefined;
+      if (!l.text.visible || f?.kind !== 'city' || (f.data as { rank: number }).rank > 2) continue;
+      const w = l.text.width * s, h = l.text.height * s, cx = (l.x + l.ox * m / s) * s, cy = (l.y + l.oy * m / s) * s;
+      rects.push({ x0: cx - w / 2, y0: cy, x1: cx + w / 2, y1: cy + h });
+    }
+    const items: { id: string; node: Container; rank: number; r: number }[] = [];
+    for (const [id, node] of this.pointNodes) {
+      const f = this.features.get(id)!;
+      node.position.set(...f.at!);
+      if (!node.visible) continue;
+      if (f.kind === 'city') {
+        const rank = (f.data as { rank: number }).rank;
+        placed.push({ x: f.at![0] * s, y: f.at![1] * s, r: (rank === 1 ? 14 : 7) * m });
+        continue;
+      }
+      const forced = this.lit.has(id) || this.visited.has(id) || this.selected === id;
+      const rank = (forced ? 1000 : 0) + (f.kind === 'poi' ? 400 - this.tierOf(id) * 100 + (this.tales.has(id) ? 20 : 0) : f.kind === 'peak' ? 50 : 40);
+      items.push({ id, node, rank, r: Number(node.label) * 0.62 * m });
+    }
+    items.sort((a, b) => b.rank - a.rank);
+    const dirs: [number, number][] = [[1, 0], [-1, 0], [0.7, -0.75], [-0.7, -0.75], [0.7, 0.75], [-0.7, 0.75], [0, -1], [0, 1]];
+    for (const it of items) {
+      const f = this.features.get(it.id)!;
+      const x0 = f.at![0] * s, y0 = f.at![1] * s;
+      let spot: [number, number] | undefined = free(x0, y0, it.r) ? [x0, y0] : undefined;
+      // Zoomed out: no moving at all (a crowded icon simply waits); zoomed in: room to spread out.
+      const z = this.zoom;
+      for (const ring of z < 1.3 ? [] : z < 2 ? [2.2] : [2.2, 3.6, 5]) {
+        if (spot) break;
+        for (const [dx, dy] of dirs) {
+          const x = x0 + dx * it.r * ring, y = y0 + dy * it.r * ring;
+          if (free(x, y, it.r)) { spot = [x, y]; break; }
+        }
+      }
+      if (!spot && it.rank >= 1000) spot = [x0 + it.r * 2.2, y0];
+      if (!spot) { it.node.visible = false; continue; }
+      placed.push({ x: spot[0], y: spot[1], r: it.r });
+      it.node.position.set(spot[0] / s, spot[1] / s);
+      if (spot[0] !== x0 || spot[1] !== y0) {
+        g.moveTo(x0 / s, y0 / s).lineTo(spot[0] / s, spot[1] / s).stroke({ width: 1.6 / s, color: 0x8a7a5c, alpha: 0.8 });
+        g.circle(x0 / s, y0 / s, 3 / s).fill({ color: 0x8a7a5c });
+      }
     }
   }
 
@@ -493,8 +578,9 @@ export class MapView {
     for (const { l, rank } of vis) {
       const t = l.text;
       const w = t.width * s, h = t.height * s;
-      const px = l.x * s, py = l.y * s;
       const node = l.feature ? this.pointNodes.get(l.feature) : undefined;
+      if (node && !node.visible && rank < 1000) { t.visible = false; continue; }
+      const px = (node ? node.position.x : l.x) * s, py = (node ? node.position.y : l.y) * s;
       // Candidate top-centre positions in screen pixels.
       const cands: [number, number][] = [[px + l.ox * m, py + l.oy * m]];
       if (node && l.ox === 0 && l.oy > 0) {
@@ -636,7 +722,7 @@ export class MapView {
     for (const [id, node] of this.pointNodes) {
       if (!node.visible) continue;
       const f = this.features.get(id)!;
-      const d = Math.hypot(f.at![0] - x, f.at![1] - y);
+      const d = Math.hypot(node.position.x - x, node.position.y - y);
       const r = px(f.kind === 'city' ? 22 : 24);
       if (d < r && d < bestD) { best = f; bestD = d; }
     }

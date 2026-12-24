@@ -11,6 +11,7 @@ import { registerAuth } from './auth.js';
 import { registerBackup } from './backup.js';
 import { registerDiary } from './diary.js';
 import { registerPhotos } from './photos.js';
+import { registerRemove } from './remove.js';
 
 export interface AppOptions { db: DB; dataDir: string; password: string; webDir?: string; logger?: boolean; claude: Anthropic; dailyUsd: number }
 
@@ -22,6 +23,7 @@ export async function buildApp(o: AppOptions) {
   registerDiary(app, o.db, o.dataDir, o.claude, budget);
   registerBackup(app, o.db, o.dataDir);
   await registerPhotos(app, o.db, o.dataDir);
+  registerRemove(app, o.db, o.dataDir);
 
   const web = o.webDir && existsSync(path.join(o.webDir, 'index.html')) ? o.webDir : undefined;
   if (!web) await app.register(fastifyStatic, { root: path.resolve(o.dataDir), serve: false });   // only for sendFile

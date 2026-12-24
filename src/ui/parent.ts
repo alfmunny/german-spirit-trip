@@ -106,7 +106,7 @@ async function render(ctx: ParentCtx) {
     speak(l === 'zh' ? '你好，我是小扫。我们一起去旅行吧！' : 'Hallo, ich bin Besi. Komm, wir reisen zusammen!', l, 4);
   });
   const up = m.querySelector<HTMLButtonElement>('[data-up]')!;
-  const showUp = async () => { const s = await uploadStatus(); up.textContent = s.done < s.total ? `☁️ 已备份 ${s.done} / ${s.total}，点一下现在传` : `✅ 都备份好了（${s.total}）`; };
+  const showUp = async () => { const s = await uploadStatus(); up.textContent = s.done < s.total ? `☁️ 已备份 ${s.done} / ${s.total}，点一下现在传` : `✅ 都备份好了（${s.total}）`; if (s.deleting) up.textContent += ` · 还有 ${s.deleting} 个等有网再删`; };
   up.onclick = async () => { up.textContent = '☁️ 正在传……'; await uploadAll().catch(() => {}); await showUp(); };
   void showUp();
   const dl = m.querySelector<HTMLButtonElement>('[data-dl]');

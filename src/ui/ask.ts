@@ -2,8 +2,9 @@
 // Made for a child who can't read: speak the question, hear the answer.
 import type { Bi } from '../content/types';
 import type { MapView } from '../map/MapView';
-import { allQA, askBesi, flushQuestions, type Intent, type QA } from '../db/qa';
-import { getQuestions } from '../store';
+import { allQA, askBesi, flushQuestions, removeQuestion, type Intent, type QA } from '../db/qa';
+import { getQuestions, kvSet, type MyQuestion } from '../store';
+import { announceDeleted, confirmDelete } from './confirmDelete';
 import { speak, stopSpeaking } from '../story/speech';
 import { ensureLogin } from './login';
 import { canListen, hasRecognition, listen, retryListening, type Listening } from './talk';
@@ -59,7 +60,8 @@ function cardTarget(): AskTarget | undefined {
 
 let closeOpen: (() => void) | null = null;
 
-export function openAsk(target?: AskTarget) {
+/** `follow`: go on asking about an earlier question. */
+export function openAsk(target?: AskTarget, follow?: QA) {
   closeOpen?.();
   stopSpeaking();
   const screen = screenText();
@@ -68,11 +70,11 @@ export function openAsk(target?: AskTarget) {
   layer.innerHTML = `<div class="ask">
     <button class="card-close" aria-label="关闭">✕</button>
     <div class="ask-head"><span class="ask-broom">🧹</span><div><b>${target ? esc(target.label.zh || target.label.de) : '问问小扫'}</b><small>${target ? esc(target.label.zh ? target.label.de : '') : 'Frag Besi'}</small></div></div>
-    ${target ? `<div class="ask-quick">
+    ${target && !follow ? `<div class="ask-quick">
       <button data-q="say"><span>🔊</span>怎么读</button><button data-q="what"><span>❓</span>这是什么</button>
       <button data-q="history"><span>📜</span>讲故事</button><button data-q="meaning"><span>🇩🇪</span>德语怎么说</button></div>` : ''}
     <div class="ask-out" hidden><div class="ask-q"></div><div class="ask-zh"></div><div class="ask-de"></div>
-      <div class="row center"><button class="btn" data-again="zh">🔊 中文</button><button class="btn" data-again="de">🔊 Deutsch</button></div></div>
+      <div class="row center"><button class="btn" data-again="zh">🔊 中文</button><button class="btn" data-again="de">🔊 Deutsch</button><button class="btn" data-forget aria-label="删掉这个问题">🗑️</button></div></div>
     <button class="ask-mic"><span>🎤</span><b></b></button>
     <form class="ask-type" hidden><textarea rows="2" enterkeyhint="send" aria-label="问题"></textarea><button class="btn go" aria-label="问">➤</button></form>
     <div class="ask-foot"><button class="btn" data-notes>📒 问过的</button><button class="btn" data-type aria-label="家长打字">⌨️</button></div>
@@ -84,6 +86,7 @@ export function openAsk(target?: AskTarget) {
   let run = 0;               // bumps with every question, so a late answer can't replace a newer one
   let talk: Listening | null = null;
   let last: Bi = { zh: '', de: '' };
+  let current: QA | undefined = follow;
 
   const hush = () => { reader.dead = true; stopSpeaking(); reader = new Reader(); };
   const idle = () => { mic.className = 'ask-mic'; micText.textContent = canListen() ? '按住，说话 · Halten und sprechen' : '点这里，再点键盘上的 🎤 说话'; };
@@ -104,7 +107,8 @@ export function openAsk(target?: AskTarget) {
     show(question, { zh: '', de: '' });
     $('.ask-out').classList.add('thinking');
     voice.add(l === 'zh' ? '嗯，小扫想一想。' : 'Hm, Besi denkt nach.', l);
-    const q: QA = { id: crypto.randomUUID(), at: Date.now(), intent, question, status: 'queued', screen, audio, ...target };
+    const q: QA = { id: crypto.randomUUID(), at: Date.now(), intent, question, status: 'queued', screen, audio, ...target, after: follow && current?.id };
+    current = q;
     const both = intent === 'meaning';     // hearing the German word is the point here
     const part = (a: Bi, done: boolean) => {
       if (my !== run) return;
@@ -184,6 +188,14 @@ export function openAsk(target?: AskTarget) {
   layer.querySelectorAll<HTMLButtonElement>('[data-again]').forEach((b) => b.onclick = () => {
     hush(); const l = b.dataset.again as Lang; reader.feed(last[l], l, true);
   });
+  $('[data-forget]').onclick = async () => {
+    const q = current;
+    if (!q) return;
+    hush();
+    if (!(await askDelete(q.question))) return;
+    if (current === q) { run++; current = undefined; $('.ask-out').hidden = true; $('.ask-out').classList.remove('thinking'); }
+    await removeQuestion(q.id);
+  };
   const sayName = () => { hush(); if (target!.label.zh) reader.add(target!.label.zh, 'zh'); if (target!.label.de) reader.add(target!.label.de, 'de'); };
   layer.querySelectorAll<HTMLButtonElement>('[data-q]').forEach((b) => b.onclick = () => {
     const k = b.dataset.q as 'say' | Exclude<Intent, 'free'>;
@@ -193,61 +205,114 @@ export function openAsk(target?: AskTarget) {
   });
 
   idle();
-  reader.add(langNow() === 'zh' ? '你想问什么？' : 'Was möchtest du wissen?', langNow());
+  if (follow) show(follow.question, { zh: follow.zh ?? '', de: follow.de ?? '' });
+  reader.add(langNow() === 'zh' ? (follow ? '你还想知道什么？' : '你想问什么？') : 'Was möchtest du wissen?', langNow());
 }
 
-// ---------- notes: everything asked so far, newest first ----------
-const noteRow = (q: QA) => `<div class="note" data-id="${q.id}"><button class="note-main">
-  <b>${q.status === 'answered' ? '💡' : '⏳'} ${esc(q.question)}</b>
-  ${q.status === 'answered' ? `<span>${esc(q.zh ?? '')}</span><small>${esc(q.de ?? '')}</small>` : '<span>等小扫回来回答</span>'}</button>
-  ${q.audio ? '<button class="btn" data-audio aria-label="听录音">🎙️</button>' : ''}</div>`;
+// ---------- 我的问题: everything asked so far, by day, newest first ----------
+// Each entry has the same four picture buttons: hear it, own voice, ask more, delete.
+type Entry = { at: number; q: QA; old?: undefined } | { at: number; old: MyQuestion; q?: undefined };
+const askDelete = (question: string) => confirmDelete({ zh: '这个问题', de: 'Diese Frage' }, `<p>${esc(question.slice(0, 80))}</p>`);
+async function entries(featureId?: string): Promise<Entry[]> {
+  return [
+    ...(await allQA()).map((q): Entry => ({ at: q.at, q })),
+    ...(await getQuestions()).map((old): Entry => ({ at: old.time, old })),   // written before 问小扫 existed
+  ].filter((e) => !featureId || (e.q ?? e.old).featureId === featureId).sort((a, b) => b.at - a.at);
+}
+const noteRow = (e: Entry, k: number) => {
+  const { q, old } = e;
+  return `<div class="note" data-k="${k}"><button class="note-main" data-n="hear">
+    <b>${!q ? '✏️' : q.status === 'answered' ? '💡' : '⏳'} ${esc(q?.question ?? old!.text)}</b>
+    ${!q ? '' : q.status === 'answered' ? `<span>${esc(q.zh ?? '')}</span><small>${esc(q.de ?? '')}</small>` : '<span>等小扫回来回答 · Besi antwortet später</span>'}</button>
+    <div class="note-btns"><button data-n="hear"><i>🔊</i>听 · Hören</button>${q?.audio ? '<button data-n="voice"><i>🎙️</i>我的声音 · Ich</button>' : ''}
+      <button data-n="more"><i>💬</i>${!q || q.status !== 'answered' ? '问 · Fragen' : '再问 · Mehr'}</button><button data-n="del"><i>🗑️</i>删掉 · Löschen</button></div></div>`;
+};
 
-function wireNotes(box: HTMLElement, list: QA[]) {
-  box.querySelectorAll<HTMLElement>('.note').forEach((el) => {
-    const q = list.find((x) => x.id === el.dataset.id)!;
-    el.querySelector<HTMLButtonElement>('.note-main')!.onclick = () => {
-      stopSpeaking();
-      const r = new Reader();
-      if (q.status !== 'answered') { r.add('这个问题在等网络。小扫回来就告诉你！', 'zh'); return; }
-      const l = langNow(); r.add(q.question, 'zh'); r.feed(q[l] ?? '', l, true);
-    };
-    const a = el.querySelector<HTMLButtonElement>('[data-audio]');
-    if (a) a.onclick = () => {
-      stopSpeaking();
-      const url = URL.createObjectURL(q.audio!), au = new Audio(url);
-      au.onended = () => URL.revokeObjectURL(url);
-      void au.play().catch(() => URL.revokeObjectURL(url));
-    };
+let playing: HTMLAudioElement | null = null, noteReader: Reader | null = null;
+function quiet() { if (noteReader) noteReader.dead = true; noteReader = null; playing?.pause(); playing = null; stopSpeaking(); }
+
+function wireNotes(box: HTMLElement, list: Entry[]) {
+  box.querySelectorAll<HTMLButtonElement>('.note [data-n]').forEach((b) => b.onclick = async () => {
+    const { q, old } = list[Number(b.closest<HTMLElement>('.note')!.dataset.k)];
+    const text = q?.question ?? old!.text;
+    quiet();
+    switch (b.dataset.n) {
+      case 'hear': {
+        const r = noteReader = new Reader();
+        r.add(text, CJK.test(text) ? 'zh' : 'de');
+        if (q && q.status !== 'answered') r.add('这个问题在等网络。小扫回来就告诉你！', 'zh');
+        else if (q) { const l = langNow(); r.feed(q[l] ?? '', l, true); }
+        return;
+      }
+      case 'voice': {
+        const url = URL.createObjectURL(q!.audio!), au = playing = new Audio(url);
+        au.onended = au.onpause = () => URL.revokeObjectURL(url);
+        void au.play().catch(() => URL.revokeObjectURL(url));
+        return;
+      }
+      case 'more': {
+        const label = q?.label ?? { zh: text, de: '' };
+        openAsk({ label, featureId: q?.featureId ?? old?.featureId, kind: q?.kind ?? '以前写下的问题' }, q?.status === 'answered' ? q : undefined);
+        return;
+      }
+      case 'del':
+        if (!(await askDelete(text))) return;
+        if (q) { await removeQuestion(q.id); return; }
+        await kvSet('myQuestions', (await getQuestions()).filter((x) => !(x.time === old!.time && x.featureId === old!.featureId && x.text === old!.text)));
+        announceDeleted('question', { featureId: old!.featureId, time: old!.time });
+        window.dispatchEvent(new Event('besi:questions'));
+    }
   });
 }
 
+/** Draws now and again whenever a question was asked, answered or deleted, while `box` is on screen. */
+function keepFresh(box: HTMLElement, draw: () => Promise<void>) {
+  const again = () => { if (box.isConnected) void draw(); else window.removeEventListener('besi:questions', again); };
+  window.addEventListener('besi:questions', again);
+  return draw();
+}
+
 export async function openNotes() {
-  const list = (await allQA()).slice().reverse();
+  document.querySelector('.notes-layer')?.remove();
+  quiet();
   const layer = document.createElement('div');
-  layer.className = 'ask-layer';
-  layer.innerHTML = `<div class="ask notes"><button class="card-close" aria-label="关闭">✕</button><h2>📒 问过小扫的 · Meine Fragen</h2>
-    ${list.map(noteRow).join('') || '<p>还没有问题。按住 🎤 问小扫吧！</p>'}</div>`;
+  layer.className = 'ask-layer notes-layer';
+  layer.innerHTML = '<div class="ask notes"><button class="card-close" aria-label="关闭">✕</button><h2>📒 我的问题 · Meine Fragen</h2><div class="notes-list"></div></div>';
   document.body.appendChild(layer);
-  const close = () => { stopSpeaking(); layer.remove(); };
+  const close = () => { quiet(); layer.remove(); };
   layer.querySelector<HTMLButtonElement>('.card-close')!.onclick = close;
   layer.addEventListener('click', (e) => { if (e.target === layer) close(); });
-  wireNotes(layer, list);
+  const box = layer.querySelector<HTMLElement>('.notes-list')!;
+  const day = (t: number) => {
+    const o = { timeZone: 'Europe/Berlin', weekday: 'long', month: 'numeric', day: 'numeric' } as const;
+    return `📅 ${new Date(t).toLocaleDateString('zh-CN', o)} · ${new Date(t).toLocaleDateString('de-DE', o)}`;
+  };
+  await keepFresh(box, async () => {
+    const list = await entries();
+    let d = '';
+    box.innerHTML = list.map((e, k) => { const t = day(e.at), head = t === d ? '' : `<h3>${t}</h3>`; d = t; return head + noteRow(e, k); }).join('')
+      || '<p>还没有问题。按住 🎤 问小扫吧！<br>Noch keine Fragen. Frag Besi!</p>';
+    wireNotes(box, list);
+  });
 }
 
 /** The questions part of a map card. */
 export async function renderAskBlock(box: HTMLElement, target: AskTarget) {
-  const list = (await allQA()).filter((q) => q.featureId === target.featureId).reverse().slice(0, 8);
-  const old = (await getQuestions()).filter((q) => q.featureId === target.featureId);
-  box.innerHTML = `<button class="ask-card">🎤 <span><b>问问小扫</b><br>Frag Besi</span></button>
-    ${list.map(noteRow).join('')}${old.map((q) => `<div class="note"><div class="note-main"><b>✏️ ${esc(q.text)}</b></div></div>`).join('')}`;
-  box.querySelector<HTMLButtonElement>('.ask-card')!.onclick = () => openAsk(target);
-  wireNotes({ querySelectorAll: (s: string) => box.querySelectorAll(`${s}[data-id]`) } as unknown as HTMLElement, list);
+  await keepFresh(box, async () => {
+    const all = await entries(target.featureId), list = all.slice(0, 8);
+    box.innerHTML = `<button class="ask-card">🎤 <span><b>问问小扫</b><br>Frag Besi</span></button>${list.map(noteRow).join('')}
+      ${all.length > list.length ? '<button class="btn" data-all>📒 看全部 · Alle Fragen</button>' : ''}`;
+    box.querySelector<HTMLButtonElement>('.ask-card')!.onclick = () => openAsk(target);
+    const more = box.querySelector<HTMLButtonElement>('[data-all]');
+    if (more) more.onclick = () => void openNotes();
+    wireNotes(box, list);
+  });
 }
 
 // ---------- long press anywhere ----------
 // Left alone: the ask panel itself, inputs, and everything where a long press already means
 // "parent" (extras.ts onLongPress) or "record".
-const SKIP = '#map, .ask-layer, .login-layer, .pin-layer, .parent-sheet, .review-layer, input, textarea, select, #btn-play, .day-head, .clue-pic, [data-act=seen], #btn-ask';
+const SKIP = '#map, .ask-layer, .login-layer, .pin-layer, .parent-sheet, .review-layer, input, textarea, select, #btn-play, .day-head, .clue-pic, [data-act=seen], #btn-ask, #btn-notes';
 const PAIRS = ['.sub-body', '.tale-text', '.tour-text', '.i-text', '.card-facts'];
 
 function textTarget(el: HTMLElement): AskTarget | undefined {
@@ -272,7 +337,12 @@ export function initAsk(o: { lang: () => Lang; map: MapView; canvas: HTMLCanvasE
   btn.setAttribute('aria-label', '问问小扫');
   btn.innerHTML = '<span>🎤</span><b>问小扫</b>';
   btn.onclick = () => openAsk(cardTarget());
-  document.body.appendChild(btn);
+  const mine = document.createElement('button');
+  mine.id = 'btn-notes';
+  mine.setAttribute('aria-label', '我的问题');
+  mine.innerHTML = '<span>📒</span><b>我的问题</b>';
+  mine.onclick = () => void openNotes();
+  document.body.append(btn, mine);
 
   let timer = 0, x = 0, y = 0, fired = false;
   const stop = () => clearTimeout(timer);

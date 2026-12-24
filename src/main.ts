@@ -1,3 +1,4 @@
+import { confirmDelete, announceDeleted, trashBtn } from './ui/confirmDelete';
 import './style.css';
 import { Application } from 'pixi.js';
 import { MapView, type MapFeature } from './map/MapView';
@@ -278,9 +279,19 @@ async function boot() {
     const photos = await store.photosFor(fid);
     box.innerHTML = '';
     for (const p of photos) {
-      const img = document.createElement('img');
-      img.src = URL.createObjectURL(p.blob);
-      box.appendChild(img);
+      const tile = document.createElement('div');
+      tile.className = 'del-tile';
+      const url = URL.createObjectURL(p.blob);
+      tile.innerHTML = `<img src="${url}" alt="照片">${trashBtn('data-del')}`;
+      tile.querySelector<HTMLButtonElement>('[data-del]')!.onclick = async (e) => {
+        e.stopPropagation();
+        if (!(await confirmDelete({ zh: '这张照片', de: 'Dieses Foto' }, `<img src="${url}" alt="">`))) return;
+        await store.deletePhoto(p.id!);
+        announceDeleted('photo', { id: p.id, featureId: fid });
+        if ((await store.photosFor(fid)).length === 0) { map.withPhotos.delete(fid); map.refreshPoints(); }
+        renderPhotos(fid);
+      };
+      box.appendChild(tile);
     }
     const add = document.createElement('label');
     add.className = 'photo-add';
@@ -441,6 +452,9 @@ function fitControls() {
   new MutationObserver(fit).observe(bar, { childList: true, subtree: true, characterData: true });
   window.addEventListener('resize', fit);
   fit();
+  // The side card stops above the subtitle while a story is being told (hidden subtitle = height 0).
+  const sub = document.getElementById('subtitle');
+  if (sub) new ResizeObserver(() => document.documentElement.style.setProperty('--sub-h', `${sub.offsetHeight ? sub.offsetHeight + 12 : 0}px`)).observe(sub);
 }
 fitControls();
 

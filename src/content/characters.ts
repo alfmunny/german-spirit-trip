@@ -38,6 +38,8 @@ export interface Character {
   works: Work[];
   quotes?: { text: Bi; source: string }[];
   note?: string;          // for parents / content authors
+  group?: 'writer' | 'composer';           // default: writer / inventor
+  knows?: { id: string; how: Bi }[];       // "谁认识谁": people already on the characters page
 }
 
 export const CHARACTERS: Character[] = [
