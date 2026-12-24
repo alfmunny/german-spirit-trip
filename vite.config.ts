@@ -5,6 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 export default defineConfig({
   base: process.env.BASE_PATH ?? '/german-spirit-trip/',
   build: { chunkSizeWarningLimit: 1500 },
+  server: { proxy: { '/api': 'http://localhost:8787' } },
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',
@@ -12,6 +13,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,jpg,webp,svg,json,woff2}'],
         globIgnores: ['audio/**'],
+        navigateFallbackDenylist: [/^\/api\//],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         // Narration clips: cached the first time they play, or all at once from the parent page.
         runtimeCaching: [{ urlPattern: /\/audio\/.*\.mp3$/, handler: 'CacheFirst', options: { cacheName: 'narration', expiration: { maxEntries: 5000 } } }],

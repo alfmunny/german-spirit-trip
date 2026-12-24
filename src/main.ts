@@ -16,6 +16,7 @@ import { playTour, activeTour } from './ui/tourPlayer';
 import { openParent, confirmDepart } from './ui/parent';
 import { onLongPress } from './ui/extras';
 import { playIntro, introSeen } from './ui/intro';
+import { ensureLogin } from './ui/login';
 
 type Lang = 'zh' | 'de';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -106,6 +107,7 @@ async function boot() {
   { const c = await store.kvGet<number>('broomCue'); if (c != null && c >= 0) player.placeAt(c); }
   $('btn-intro').onclick = () => playIntro();
   $('btn-tour').onclick = () => { if (player.isPlaying) player.pause(); closeCard(); map.stopLeaf(); playTour(map, TOURS[0]); };
+  await ensureLogin();
   if (!(await introSeen())) playIntro();
   $('sub-prev').onclick = () => player.jump(player.cueIndex - 1);
   $('sub-next').onclick = () => player.jump(player.cueIndex + 1);

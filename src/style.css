@@ -318,3 +318,12 @@ label.btn { display: inline-flex; align-items: center; cursor: pointer; }
 .review-q { margin: 8px 0; font-size: 15px; }
 .review-missing { padding: 40px; text-align: center; opacity: .6; }
 .waiting { color: #b7791f; }
+
+/* ---- family password ---- */
+.login-layer { z-index: 70; }
+.login { background: var(--paper); border-radius: 26px; box-shadow: var(--shadow); padding: 24px; width: min(460px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 10px; text-align: center; }
+.login-pic { font-size: 56px; }
+.login b { font-size: 21px; }
+.login small { opacity: .65; }
+.login input { min-height: 52px; text-align: center; font-size: 20px; }
+.login-msg { min-height: 22px; color: #a8562a; font-size: 15px; }
