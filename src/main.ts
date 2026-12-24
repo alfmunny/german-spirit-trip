@@ -153,10 +153,11 @@ async function boot() {
   $('btn-intro').onclick = () => playIntro();
   $('btn-tour').onclick = () => { if (player.isPlaying) player.pause(); closeCard(); map.stopLeaf(); playTour(map, TOURS[0]); };
   // The past is a layer on this same map (also opened by the layer panel through this event).
-  window.addEventListener('besi:history', async () => {
+  window.addEventListener('besi:history', async (e) => {
     if (player.isPlaying) player.pause();
     activeTour()?.stop(); closeCard(); map.stopLeaf(); map.select(null);
-    (await import('./ui/historyFilm')).openHistoryFilm(map, lang, () => closeCard());
+    const d = (e as CustomEvent<{ actor?: string; back?: () => void } | null>).detail ?? {};
+    (await import('./ui/historyFilm')).openHistoryFilm(map, lang, () => closeCard(), { actor: d.actor, onClose: d.back });
   });
   addLayerAction({ icon: '⏳', zh: '德国历史', de: 'Geschichte', run: () => window.dispatchEvent(new Event('besi:history')) });
   $('btn-history').onclick = () => window.dispatchEvent(new Event('besi:history'));

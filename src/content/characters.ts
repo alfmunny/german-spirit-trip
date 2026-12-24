@@ -16,6 +16,7 @@
 // - Casting is a proposal; the family can change it here.
 import type { Bi } from './types';
 import { COMPOSERS } from './composers';
+import { RULERS } from './rulers';
 
 const T = (zh: string, de: string): Bi => ({ zh, de });
 
@@ -39,7 +40,8 @@ export interface Character {
   works: Work[];
   quotes?: { text: Bi; source: string }[];
   note?: string;          // for parents / content authors
-  group?: 'writer' | 'composer';           // default: writer / inventor
+  group?: 'writer' | 'composer' | 'ruler'; // default: writer / inventor; see PEOPLE_GROUPS
+  history?: string;                        // actor id in content/history.ts: "⏳ 在历史动画里看他"
   knows?: { id: string; how: Bi }[];       // "谁认识谁": people already on the characters page
   tune?: { title: Bi; notes: string; bpm: number };  // music-box clip (ui/musicBox.ts), typed from the score
 }
@@ -180,6 +182,7 @@ export const CHARACTERS: Character[] = [
     ],
   },
   ...COMPOSERS,
+  ...RULERS,
 ];
 
 export const characterById = (id: string) => CHARACTERS.find((c) => c.id === id);
@@ -211,3 +214,11 @@ const WRITER_KNOWS: Record<string, { id: string; how: Bi }[]> = {
   ],
 };
 for (const c of CHARACTERS) c.knows ??= WRITER_KNOWS[c.id];
+
+/** Groups on the characters page, in this order. To add a group: add it here, give the people
+ *  `group: '<id>'` in their own content file and spread that file's list into CHARACTERS. */
+export const PEOPLE_GROUPS: { id: NonNullable<Character['group']>; title: Bi; works: Bi }[] = [
+  { id: 'writer', title: { zh: '✍️ 作家和发明家', de: 'Dichter und Erfinder' }, works: { zh: '📚 他的作品（儿童版）', de: 'Werke' } },
+  { id: 'composer', title: { zh: '🎵 音乐家', de: 'Musiker' }, works: { zh: '🎵 他的音乐', de: 'Musik' } },
+  { id: 'ruler', title: { zh: '👑 国王和历史人物', de: 'Herrscher und Geschichte' }, works: { zh: '🏛️ 他做过的事', de: 'Was er getan hat' } },
+];
