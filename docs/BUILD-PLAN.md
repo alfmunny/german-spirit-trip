@@ -24,7 +24,7 @@
 | M3 生成的好声音 | **以后再做**（第一版用设备声音；脚本已在 `scripts/tts/`） | — |
 | M4 多设备同步 | **这一轮不做**（12/24 决定）：数据只在这台 iPad 上，服务器有备份 | — |
 | M5 第②–⑤章路线、旁白、87 道题答题 | ✅ 已有（7 段路 + 尾声，src/ui/quiz.ts） | 线程 |
-| M6 每日日记 + 导出 | 未做；没有同步，iPad 把当天内容随请求发给服务器 | 终端（S5 之后） |
+| M6 每日日记 + 网页版旅行本 | 未做；模板和样例已在 docs/diary-template/，iPad 把当天内容随请求发给服务器 | 终端（S5 之后） |
 | 已经做好的额外部分 | ✅ 开篇动画、飞越德国、河流流向和树叶船、童话传说 15 个、家长页（回退、重播、选声音） | — |
 
 ## 今晚能做到哪里
@@ -109,9 +109,28 @@
 
 > 把行程文档“闯关题库”标签页的题目转成 `src/content/questions/ch1.json`…`ch5.json`（字段见 ARCHITECTURE.md 第 12 节；正确答案打乱顺序显示）。补齐第②–⑤章和尾声的 `Leg`（路线点、旁白 cue、高亮 feature）。答题界面 `src/ui/quiz.ts`：先播故事，再一题一题出现，每题和每个选项都能点开“问问小扫”和朗读；答错时小扫讲解并帮孩子改对，不显示分数；一章做完获得书页，经过的州的州徽题做完就点亮州徽。
 
-## M6 · 每日日记
+## M6 · 每日日记和旅行本导出
 
-> `POST /api/diary/:date/generate`：汇总当天的打卡、问答、答题、州徽、最多 6 张缩略图，用结构化输出生成 `{title_zh, title_de, body_zh, body_de}`，存 `diary_entries`。前端日记页按天翻看，带当天路线小地图和照片，可朗读；设置页“导出旅行本”调用 `GET /api/export` 下载 zip。
+**日记（每天一篇）**：`POST /api/diary/:date/generate`。iPad 把当天的内容随请求发过来（这一轮没有多设备同步）：
+去过的地方（打卡和家长放行的分开，放行的写“没去”）、当天的照片 id 和说明、孩子问小扫的问题和回答、孩子自己的录音和话、
+和朋友的任务、答过的闯关题、点亮的州徽和找回的书页、当天听完的故事。服务器用结构化输出生成
+`{title_zh, title_de, body_zh, body_de, highlights[]}`，存 `diary_entries`。effort `medium`，口吻是小扫写给孩子的，短句，不编没发生的事。
+前端日记页按天翻，可以朗读，家长可以改文字、换照片、删掉某一条。
+
+**旅行本导出（网页版“PPT”，家长要的）**：`GET /api/export/book.html` 返回**一个自带一切的 HTML 文件**，像幻灯片一样一页页翻，
+照片直接嵌在文件里，没网也能打开，可以存到相册/文件、发给家人，浏览器里“打印”就是一页一张的 PDF。
+另外保留 `GET /api/export`（zip：原图 + 录音 + JSON），给备份用。
+
+- 模板：`docs/diary-template/diary-book.html`（样例数据是编的）。服务器只替换 `<script id="book-data">` 里的 JSON，其他不动。
+- 版式（`layout`）：`cover` 封面、`map` 路线图、`hero` 一天的大图加日记、`grid` 照片墙（最多 5 张）、`qa` 我问小扫（对话气泡）、
+  `quote` 孩子自己的话（可带录音）、`friends` 和朋友（拍立得）、`collect` 收集册（州徽、书页、成就）、`end` 结尾和数字。
+- 每天默认生成：`hero`（日记 + 最好的一张照片）→ 照片多于 2 张加 `grid` → 有提问加 `qa`（挑 3 个）→ 有孩子录音或话加 `quote`
+  → 有和朋友的任务加 `friends`。开头 `cover` + `map`，结尾 `collect` + `end`。家长可以在导出前勾掉某一页。
+- 照片：导出时用 sharp 缩到长边 1600 px、JPEG 质量 80，转成 `data:` URL；录音转成 `data:audio/mp4`。整本控制在 50 MB 以内，
+  超了就再缩照片。
+- 数据形状（和样例一致）：`{title:{zh,de}, dates, route[], stops:[{name,x,y,left?}], pages:[{layout, date?, title?, body?, photo?, photos?, qa?, quote?, who?, audio?, items?, crests?, bookPages?, trophies?, stats?, text?}]}`。
+  `stops` 的 x/y 是 0–100 的相对位置，用 `src/map` 的投影算。
+- 不能提交任何生成出来的旅行本（仓库是公开的）。
 
 ## 每一步都要遵守
 
