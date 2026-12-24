@@ -12,6 +12,7 @@ import * as store from './store';
 import { openCharacters, openPlan, pagesFromClues } from './ui/extras';
 import { TALES, talesFor } from './content/tales';
 import { openTale } from './ui/talePlayer';
+import { openCollection, announceTrophies } from './ui/collection';
 import { RIVER_FLOW, downstream, seaOf } from './content/rivers';
 import { TOURS } from './content/tours';
 import { playTour, activeTour } from './ui/tourPlayer';
@@ -51,7 +52,7 @@ async function boot() {
   map.setTales(new Set(TALES.flatMap((t) => t.places)));
   renderCrestCount();
   const allPages = async () => [...new Set([...((await store.kvGet<number[]>('pages')) ?? []), ...(await pagesFromClues())])];
-  renderPages(await allPages());
+  (renderPages(await allPages()), void announceTrophies(allPages));
 
   // ---- story player ----
   // One leg per travel day (chapters ①–⑤ + home). `legIdx` = the leg on the map now;
@@ -90,7 +91,7 @@ async function boot() {
         if (!pages.includes(leg.chapter)) pages.push(leg.chapter);
         await store.kvSet('pages', pages);
       }
-      renderPages(await allPages());
+      (renderPages(await allPages()), void announceTrophies(allPages));
       showFinale(leg.finale, leg.chapter);
       setLabel();
     },
@@ -126,13 +127,13 @@ async function boot() {
       if (k >= 0 && k !== legIdx) await switchLeg(k);
       replaying = true; player.reset(); player.play();
     },
-    quiz: (chapter) => openQuiz(chapter, lang, async () => renderPages(await allPages())),
+    quiz: (chapter) => openQuiz(chapter, lang, async () => (renderPages(await allPages()), void announceTrophies(allPages))),
     refresh: async () => {
       map.visited = new Set(Object.keys(await store.getVisits()));
       crests = await store.getCrests();
       map.refreshPoints();
       renderCrestCount();
-      renderPages(await allPages());
+      (renderPages(await allPages()), void announceTrophies(allPages));
       const k = (await store.kvGet<number>('legIdx')) ?? 0;
       if (k !== legIdx) { legIdx = k; leg = LEGS[k]; player.setLeg(leg); }
       const c = (await store.kvGet<number>('broomCue')) ?? -1;
@@ -143,7 +144,7 @@ async function boot() {
   });
   onLongPress($('btn-play'), openParentPage);
   { const c = await store.kvGet<number>('broomCue'); if (c != null && c >= 0) { finished = c >= leg.cues.length; player.placeAt(c); setLabel(); } }
-  window.addEventListener('besi:pages', async () => renderPages(await allPages()));
+  window.addEventListener('besi:pages', async () => (renderPages(await allPages()), void announceTrophies(allPages)));
   $('btn-intro').onclick = () => playIntro();
   $('btn-tour').onclick = () => { if (player.isPlaying) player.pause(); closeCard(); map.stopLeaf(); playTour(map, TOURS[0]); };
   if (!(await introSeen())) playIntro();
@@ -158,8 +159,9 @@ async function boot() {
   };
   $('btn-home').onclick = () => { map.fit(); map.select(null); closeCard(); };
   $('btn-crests').onclick = () => openCrestBook();
+  $('btn-collection').onclick = () => openCollection({ pages: allPages, openCrests: openCrestBook, lang: () => lang });
   $('btn-people').onclick = () => openCharacters();
-  $('btn-plan').onclick = () => openPlan(async () => renderPages(await allPages()), (id) => {
+  $('btn-plan').onclick = () => openPlan(async () => (renderPages(await allPages()), void announceTrophies(allPages)), (id) => {
     const f = map.features.get(id);
     if (!f) return;
     const [x, y] = map.anchorOf(f);
@@ -328,6 +330,7 @@ async function boot() {
           renderCrestCount();
           map.highlight('state:' + s.id);
           toast(`✨ ${s.name.zh}的州徽点亮了！`);
+          setTimeout(() => void announceTrophies(allPages), 2800);
           setTimeout(refresh, 900);
         } else {
           b.classList.add('wrong');
