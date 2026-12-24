@@ -17,6 +17,7 @@ import { preferredVoice, speak, stopSpeaking, voicesFor } from '../story/speech'
 import { serverId, uploadAll } from '../sync/upload';
 import { forBook } from './collection';
 import { pagesFromClues, parentOk } from './extras';
+import { leftOut, pickItems } from './diaryEdit';
 import { ensureLogin } from './login';
 import { getCustom, getNotes } from './momentPanel';
 
@@ -26,14 +27,26 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const dayOf = (t: number) => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
 const entries = async () => (await store.kvGet<Record<string, Entry>>('diary')) ?? {};
 const SEND_PHOTOS = 'diaryPhotos';
+/** Pages taken away: kept here, so they can be put back. */
+const goneEntries = async () => (await store.kvGet<Record<string, Entry>>('diaryGone')) ?? {};
+let changes = 0;   // counts local changes, so an older list from the server can't undo them
+async function keepEntry(date: string, e: Entry | null) {
+  changes++;
+  const now = await entries(), gone = await goneEntries();
+  if (e) { now[date] = e; delete gone[date]; } else if (now[date]) { gone[date] = now[date]; delete now[date]; }
+  await store.kvSet('diaryGone', gone); await store.kvSet('diary', now);
+}
 
 /** Photos of a day; one added to a friends task counts for that task's day. */
 async function photosOf(date: string) {
   const all = (await Promise.all((await store.photoKeys()).map((id) => store.getPhoto(id)))).filter((p) => !!p);
-  return all.filter((p) => (/^moment:(\d{4}-\d\d-\d\d):/.exec(p.featureId)?.[1] ?? dayOf(p.time)) === date);
+  const out = await leftOut();
+  const gone = await Promise.all(all.map((p) => out(`photo:${p.id}`)));
+  return all.filter((_, k) => !gone[k]).filter((p) => (/^moment:(\d{4}-\d\d-\d\d):/.exec(p.featureId)?.[1] ?? dayOf(p.time)) === date);
 }
 
 async function collect(date: string, map: MapView) {
+  const out = await leftOut();
   const on = (t?: number) => !!t && dayOf(t) === date;
   const name = (id: string) => map.features.get(id)?.name.zh ?? CHARACTERS.find((c) => `person:${c.id}` === id)?.name.zh ?? '';
   const facts: string[] = [];
@@ -59,9 +72,9 @@ async function collect(date: string, map: MapView) {
     const n = notes[`${date}|${mo.id}`];
     if (done[mo.id]) facts.push(`做了这件事：${mo.label.zh}`);
     if (n?.text) facts.push(`爸爸妈妈写的（${mo.label.zh}）：${n.text}`);
-    if (n?.drawings.length) facts.push(`孩子画了画（${mo.label.zh}）`);
+    if ((await Promise.all((n?.drawings ?? []).map((d) => out(`drawing:${date}|${mo.id}:${d.at}`)))).includes(false)) facts.push(`孩子画了画（${mo.label.zh}）`);
   }
-  for (const q of (await allQA()).filter((x) => on(x.at) && x.status === 'answered').slice(-30)) facts.push(`问小扫：${q.question} 小扫说：${q.zh}`.slice(0, 1200));
+  for (const q of (await allQA()).filter((x) => on(x.at) && x.status === 'answered').slice(-30)) if (!(await out(q.id))) facts.push(`问小扫：${q.question} 小扫说：${q.zh}`.slice(0, 1200));
   return facts.map((f) => f.slice(0, 1200)).slice(0, 150);
 }
 
@@ -110,12 +123,14 @@ async function openDiary(o: { map: MapView; lang: () => Lang }, date: string) {
   layer.className = 'ask-layer di-layer';
   const urls: string[] = [];
   const all = await entries(), e = all[date];
+  const gone = (await goneEntries())[date];
   const today = dayOf(Date.now());
   const days = [...new Set([...TRIP.map((t) => t.date), ...Object.keys(all), today, date])].filter((d) => d <= today || d === date).sort();
   const i = days.indexOf(date);
   const plan = TRIP.find((t) => t.date === date);
   const photos = await photosOf(date);
   const l = o.lang();
+  let editing = false;
   const paras = (s: string, k: Lang) => s.split(/\n+/).filter(Boolean).map((p) => `<p class="${k}" data-say="${k}">${esc(p)}</p>`).join('');
   layer.innerHTML = `<div class="ask di">
     <button class="card-close" aria-label="关闭">✕</button>
@@ -129,6 +144,9 @@ async function openDiary(o: { map: MapView; lang: () => Lang }, date: string) {
     <button class="btn di-write ${e ? '' : 'go'}">${e ? '🔄 重新写这一页（家长）' : '✨ 请小扫写这一天的日记'}</button>
     <button class="btn di-book" data-book>📽️ 看我们的旅行本</button>
     <details><summary>👪 家长</summary>
+      <div class="row">${e ? '<button class="btn" data-edit>✏️ 改文字</button><button class="btn" data-remove>🗑️ 去掉这一页日记</button>' : ''}${!e && gone ? '<button class="btn" data-back>↩️ 把去掉的日记放回来</button>' : ''}
+        <button class="btn" data-pick>🧺 选照片和问题</button></div>
+      <div class="di-form"></div>
       <label><input type="checkbox" data-photos> 写日记时给 Claude 看最多 6 张照片（小图）</label>
       <button class="btn" data-export>📦 导出旅行本（PDF、网页 PPT、照片、录音）</button><div class="di-link"></div></details>
   </div>`;
@@ -176,11 +194,45 @@ async function openDiary(o: { map: MapView; lang: () => Lang }, date: string) {
       });
       const got = await res.json() as Entry & { error?: string };
       if (got.error) throw new ApiError(200, got.error);
-      const now = await entries(); now[date] = got; await store.kvSet('diary', now);
+      await keepEntry(date, got);
       if (layer.isConnected) { close(); await openDiary(o, date); document.querySelector<HTMLButtonElement>(`.di-layer [data-read=${o.lang()}]`)?.click(); }
     } catch (err) { await fail(err); }
     write.disabled = false;
   };
+
+  // ---- parents: change the words, take the page away, choose what goes in ----
+  const form = $('.di-form');
+  const again = async (open = false) => { if (!layer.isConnected) return; close(); await openDiary(o, date); if (open) document.querySelector<HTMLDetailsElement>('.di-layer details')!.open = true; };
+  const put = async (p: Pick<Entry, 'title_zh' | 'title_de' | 'body_zh' | 'body_de'>) => {
+    const { title_zh, title_de, body_zh, body_de } = p;
+    await keepEntry(date, await (await api(`/diary/${date}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title_zh, title_de, body_zh, body_de }) })).json() as Entry);
+  };
+  const act = (q: string, f: (b: HTMLButtonElement) => Promise<void>) => layer.querySelector<HTMLButtonElement>(q)?.addEventListener('click', async (ev) => {
+    const b = ev.currentTarget as HTMLButtonElement;
+    if (!(await parentOk())) return;
+    b.disabled = true; msg('');
+    try { await f(b); } catch (err) {
+      const code = err instanceof ApiError ? err.code : '';
+      msg(code === 'login_required' ? MSG.login_required : '没改成，什么都没有变。连上网再试一次。');
+      if (code === 'login_required') await ensureLogin();
+    }
+    b.disabled = false;
+  });
+  act('[data-edit]', async () => {
+    editing = true;
+    form.innerHTML = ([['title_zh', '中文标题', 1], ['body_zh', '中文', 8], ['title_de', 'Titel', 1], ['body_de', 'Deutsch', 8]] as const)
+      .map(([k, n, rows]) => `<label class="di-field">${n}<textarea data-f="${k}" rows="${rows}">${esc(e[k])}</textarea></label>`).join('') + '<button class="btn go" data-save>✅ 存好</button>';
+    act('[data-save]', async () => {
+      const v = (k: string) => $<HTMLTextAreaElement>(`[data-f=${k}]`).value.trim();
+      const p = { title_zh: v('title_zh'), title_de: v('title_de'), body_zh: v('body_zh'), body_de: v('body_de') };
+      if (Object.values(p).some((x) => !x)) { msg('四个格子都要有字。'); return; }
+      await put(p); await again();
+    });
+  });
+  act('[data-remove]', async () => { await api(`/diary/${date}`, { method: 'DELETE' }); await keepEntry(date, null); await again(true); });
+  act('[data-back]', async () => { await put(gone); await again(); });
+  act('[data-pick]', async () => { editing = true; await pickItems(form, date, () => { msg('改好了。日记要重新写一次，才会去掉这些内容；旅行本马上就变。'); }); });
+
   const link = async () => {
     await uploadAll().catch(() => {});
     return await (await api('/export/link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(await bookExtras(o.map)) })).json() as { url: string; book: string };
@@ -211,11 +263,15 @@ async function openDiary(o: { map: MapView; lang: () => Lang }, date: string) {
   // A page finished on the server while the iPad was offline shows up here.
   void (async () => {
     try {
+      const before = changes;
       const remote = await (await api('/diary')).json() as Entry[];
-      const now = await entries(); let fresh = false;
-      for (const r of remote) if (!now[r.date] || now[r.date].updated_at < r.updated_at) { now[r.date] = r; fresh ||= r.date === date; }
-      await store.kvSet('diary', now);
-      if (fresh && layer.isConnected && !write.disabled) { close(); void openDiary(o, date); }
+      if (changes !== before || write.disabled) return;
+      let fresh = false;
+      const now = await entries();
+      for (const r of remote) if (!now[r.date] || now[r.date].updated_at < r.updated_at) { await keepEntry(r.date, r); fresh ||= r.date === date; }
+      // Taken away on another device: also here (still kept under "put back").
+      for (const d of Object.keys(now)) if (!remote.some((r) => r.date === d)) { await keepEntry(d, null); fresh ||= d === date; }
+      if (fresh && layer.isConnected && !write.disabled && !editing) { close(); void openDiary(o, date); }
     } catch { /* offline: local pages are enough */ }
   })();
 }

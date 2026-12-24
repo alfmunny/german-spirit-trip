@@ -91,3 +91,31 @@ test('the presentation opens with its link only, and serves only known files', a
   const bad = await app.inject({ method: 'POST', url: '/api/export/link', headers, payload: { outline: '"><script>' } });
   expect(bad.statusCode).toBe(400);
 });
+
+test('a parent can change a page, take it away, and leave things out of the book', async () => {
+  const id = photo(), q = randomUUID();
+  db.prepare("INSERT INTO qa (id, intent, question, answer_zh, answer_de, status, created_at, updated_at) VALUES (?, 'free', '测试问题', '答', 'A', 'answered', ?, 1)").run(q, Date.UTC(2026, 11, 24, 13));
+  fake.next = { text: page('一') }; await gen();
+  const url = '/api/diary/2026-12-24';
+  const mine = { title_zh: '改过', title_de: 'Neu', body_zh: '新的。', body_de: 'Neu.' };
+  expect((await app.inject({ method: 'PUT', url, payload: mine })).statusCode).toBe(401);
+  expect((await app.inject({ method: 'DELETE', url })).statusCode).toBe(401);
+  expect((await app.inject({ method: 'PUT', url, headers, payload: { ...mine, body_de: ' ' } })).statusCode).toBe(400);
+  expect((await app.inject({ method: 'PUT', url, headers, payload: mine })).json()).toMatchObject(mine);
+  expect((await app.inject({ method: 'DELETE', url, headers })).statusCode).toBe(200);
+  expect((await app.inject({ url: '/api/diary', headers })).json()).toEqual([]);
+  expect(db.prepare('SELECT count(*) n FROM diary_entries').get()).toEqual({ n: 2 });   // nothing erased
+
+  const items = async () => (await app.inject({ url: '/api/day/2026-12-24/items', headers })).json().map((i: any) => [i.id, i.hidden]);
+  const show = async () => (await app.inject((await app.inject({ method: 'POST', url: '/api/export/link', headers })).json().book)).body;
+  const hide = (hidden: boolean) => app.inject({ method: 'POST', url: '/api/items/hidden', headers, payload: { ids: [id, q], hidden } });
+  expect(await items()).toEqual([[id, 0], [q, 0]]);
+  expect((await app.inject({ url: `/api/photos/${id}/thumb`, headers })).body).toBe('jpeg');
+  expect((await app.inject(`/api/photos/${id}/thumb`)).statusCode).toBe(401);
+  await hide(true);
+  expect(await items()).toEqual([[id, 1], [q, 1]]);
+  expect(await show()).not.toMatch(new RegExp(`${id}|测试问题`));
+  await hide(false);
+  expect(await show()).toMatch(/测试问题/);
+  expect(await show()).toContain(id);
+});

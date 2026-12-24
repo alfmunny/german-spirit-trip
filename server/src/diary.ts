@@ -22,6 +22,8 @@ const Body = z.object({
   route: z.unknown().optional(),
 });
 const Page = z.object({ title_zh: z.string().min(1), title_de: z.string().min(1), body_zh: z.string().min(1), body_de: z.string().min(1) });
+const words = (n: number) => z.string().trim().min(1).max(n);
+const Edit = z.object({ title_zh: words(200), title_de: words(200), body_zh: words(10_000), body_de: words(10_000) });
 const SCHEMA = {
   type: 'object', additionalProperties: false, required: ['title_zh', 'title_de', 'body_zh', 'body_de'],
   properties: Object.fromEntries(['title_zh', 'title_de', 'body_zh', 'body_de'].map((k) => [k, { type: 'string' }])),
@@ -48,15 +50,56 @@ export function registerDiary(app: FastifyInstance, db: DB, dataDir: string, cla
   const perHour = new Limiter(10, 60 * 60_000);
   const thumb = db.prepare("SELECT thumb_path FROM photos WHERE id = ? AND kind != 'audio' AND thumb_path IS NOT NULL");
   const list = () => db.prepare('SELECT id, date, title_zh, title_de, body_zh, body_de, route_json, updated_at FROM diary_entries WHERE deleted_at IS NULL ORDER BY date').all() as Row[];
-  const store = db.transaction((date: string, device: string, p: z.infer<typeof Page>, route: unknown, model: string) => {
+  const store = db.transaction((date: string, device: string, p: z.infer<typeof Page>, route: unknown, by: string) => {
     const now = Date.now();
     // An older version of the page is only marked as replaced, never erased.
     db.prepare('UPDATE diary_entries SET deleted_at = ?, updated_at = ? WHERE date = ? AND deleted_at IS NULL').run(now, now, date);
     db.prepare(`INSERT INTO diary_entries (id, device_id, date, title_zh, title_de, body_zh, body_de, route_json, generated_by, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(randomUUID(), device, date, p.title_zh, p.title_de, p.body_zh, p.body_de, JSON.stringify(route ?? null), `ai:${model}`, now, now);
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(randomUUID(), device, date, p.title_zh, p.title_de, p.body_zh, p.body_de, JSON.stringify(route ?? null), by, now, now);
   });
 
   app.get('/api/diary', async () => list());
+
+  // ---- parents: change or take away a page, leave things out of the book. Nothing is erased. ----
+  app.put('/api/diary/:date', async (req, reply) => {
+    const date = Day.safeParse((req.params as { date: string }).date), page = Edit.safeParse(req.body);
+    if (!date.success || !page.success) return reply.code(400).send({ error: 'bad_request' });
+    const old = list().find((r) => r.date === date.data);
+    store(date.data, req.deviceId, page.data, old?.route_json ? JSON.parse(old.route_json) : null, 'manual');
+    return list().find((r) => r.date === date.data);
+  });
+  app.delete('/api/diary/:date', async (req, reply) => {
+    const date = Day.safeParse((req.params as { date: string }).date);
+    if (!date.success) return reply.code(400).send({ error: 'bad_request' });
+    const now = Date.now();
+    db.prepare('UPDATE diary_entries SET deleted_at = ?, updated_at = ? WHERE date = ? AND deleted_at IS NULL').run(now, now, date.data);
+    return { ok: true };
+  });
+  app.get('/api/day/:date/items', async (req, reply) => {
+    const date = Day.safeParse((req.params as { date: string }).date);
+    if (!date.success) return reply.code(400).send({ error: 'bad_request' });
+    const media = (db.prepare('SELECT id, kind, feature_id, taken_at, deleted_at FROM photos WHERE uploaded = 1 AND qa_id IS NULL').all() as (Media & { deleted_at: number | null })[])
+      .filter((m) => dayOf(m) === date.data).map((m) => ({ id: m.id, type: m.kind, at: m.taken_at, text: null as string | null, hidden: m.deleted_at ? 1 : 0 }));
+    const asked = (db.prepare("SELECT id, question, created_at, deleted_at FROM qa WHERE status = 'answered'").all() as { id: string; question: string; created_at: number; deleted_at: number | null }[])
+      .filter((q) => berlinDay(q.created_at) === date.data).map((q) => ({ id: q.id, type: 'qa', at: q.created_at, text: q.question, hidden: q.deleted_at ? 1 : 0 }));
+    return [...media, ...asked].sort((a, b) => a.at - b.at);
+  });
+  app.post('/api/items/hidden', async (req, reply) => {
+    const body = z.object({ ids: z.array(z.uuid()).min(1).max(2000), hidden: z.boolean() }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: 'bad_request' });
+    const now = Date.now(), gone = body.data.hidden ? now : null;
+    db.transaction(() => {
+      for (const id of body.data.ids) {
+        db.prepare('UPDATE photos SET deleted_at = ?, updated_at = ? WHERE id = ? OR qa_id = ?').run(gone, now, id, id);
+        db.prepare('UPDATE qa SET deleted_at = ?, updated_at = ? WHERE id = ?').run(gone, now, id);
+      }
+    })();
+    return { ok: true };
+  });
+  app.get('/api/photos/:id/thumb', async (req, reply) => {
+    const p = (thumb.get((req.params as { id: string }).id) as { thumb_path: string } | undefined)?.thumb_path;
+    return p ? reply.sendFile(p, path.resolve(dataDir)) : reply.code(404).send({ error: 'not_found' });
+  });
 
   app.post('/api/diary/:date/generate', async (req, reply) => {
     const date = Day.safeParse((req.params as { date: string }).date);
@@ -94,7 +137,7 @@ export function registerDiary(app: FastifyInstance, db: DB, dataDir: string, cla
         if (msg.stop_reason === 'refusal') return { error: 'refused' };
         if (msg.stop_reason !== 'end_turn') throw new Error(`stopped: ${msg.stop_reason}`);
         const page = Page.parse(JSON.parse(msg.content.filter((b) => b.type === 'text').at(-1)?.text ?? ''));
-        store(date.data, req.deviceId, page, body.data.route, msg.model);
+        store(date.data, req.deviceId, page, body.data.route, `ai:${msg.model}`);
         return list().find((r) => r.date === date.data)!;
       });
     } catch (err) {
