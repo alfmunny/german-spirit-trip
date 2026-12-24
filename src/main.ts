@@ -153,12 +153,16 @@ async function boot() {
   $('btn-intro').onclick = () => playIntro();
   $('btn-tour').onclick = () => { if (player.isPlaying) player.pause(); closeCard(); map.stopLeaf(); playTour(map, TOURS[0]); };
   // The past is a layer on this same map (also opened by the layer panel through this event).
-  window.addEventListener('besi:history', async () => {
+  const openPast = (film: 'history' | 'arts') => async () => {
     if (player.isPlaying) player.pause();
     activeTour()?.stop(); closeCard(); map.stopLeaf(); map.select(null);
-    (await import('./ui/historyFilm')).openHistoryFilm(map, lang, () => closeCard());
-  });
+    const { openHistoryFilm, FILMS } = await import('./ui/historyFilm');
+    openHistoryFilm(map, lang, () => closeCard(), FILMS[film]);
+  };
+  window.addEventListener('besi:history', openPast('history'));
+  window.addEventListener('besi:arts', openPast('arts'));
   addLayerAction({ icon: '⏳', zh: '德国历史', de: 'Geschichte', run: () => window.dispatchEvent(new Event('besi:history')) });
+  addLayerAction({ icon: '🎨', zh: '艺术史', de: 'Künste', run: () => window.dispatchEvent(new Event('besi:arts')) });
   $('btn-history').onclick = () => window.dispatchEvent(new Event('besi:history'));
   if (!(await introSeen())) playIntro();
   $('sub-prev').onclick = () => player.jump(player.cueIndex - 1);

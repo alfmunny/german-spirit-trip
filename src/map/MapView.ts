@@ -526,7 +526,7 @@ export class MapView {
       l.text.position.set(l.x + l.ox * k, l.y + l.oy * k);
       const forced = l.feature && (this.lit.has(l.feature) || this.selected === l.feature);
       l.text.visible = !!forced || (!this.isOff(l.feature) && z >= l.minZ && (l.maxZ === undefined || z <= l.maxZ));
-      if (this.past && !this.keptInPast(l.feature)) l.text.visible = false;
+      if (this.past && !this.keptInPast(l.feature) && !(l.feature && this.lit.has(l.feature))) l.text.visible = false;
     }
     for (const [id, node] of this.pointNodes) {
       const f = this.features.get(id)!;

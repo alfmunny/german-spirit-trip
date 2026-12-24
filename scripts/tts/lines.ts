@@ -2,6 +2,7 @@
 // generated first. Run through scripts/tts/build.ts.
 import { TALES } from '../../src/content/tales';
 import { TOURS } from '../../src/content/tours';
+import { ART_STEPS, ART_PEOPLE, ART_PLACES, ARTS } from '../../src/content/artHistory';
 import { HISTORY, PEOPLE, PLACES, REGIONS, COLOURING } from '../../src/content/history';
 import { LEGS } from '../../src/content/legs';
 import { CITIES, POIS, MOUNTAINS, RIVER_INFO, STATES } from '../../src/content/geo';
@@ -54,8 +55,9 @@ export function collect(): Line[] {
   for (const m of MOMENTS) add('moments', m.label);
 
   for (const h of HISTORY) { add('history', h.text); add('history', h.game?.ask); }
-  for (const x of Object.values(PEOPLE)) add('history', x.who);
-  for (const x of [...Object.values(REGIONS), ...Object.values(PLACES), ...COLOURING]) add('history', x.name);
+  for (const h of ART_STEPS) { add('history', h.text); add('history', h.game?.ask); }
+  for (const x of [...Object.values(PEOPLE), ...Object.values(ART_PEOPLE)]) add('history', x.who);
+  for (const x of [...Object.values(REGIONS), ...Object.values(PLACES), ...COLOURING, ...Object.values(ART_PLACES), ...Object.values(ARTS)]) add('history', x.name);
 
   // Drop duplicates (same language + text), keep the first (most important) group.
   const seen = new Set<string>();
