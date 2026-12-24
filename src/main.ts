@@ -59,11 +59,12 @@ async function boot() {
   let legIdx = Math.min(LEGS.length - 1, Math.max(0, (await store.kvGet<number>('legIdx')) ?? 0));
   let leg = LEGS[legIdx];
   let replaying = false;   // parent replay: progress stays as it is
-  const CH = ['', '①', '②', '③', '④', '⑤', '⑥'];
+  const CH = ['', '①', '②', '③', '④', '⑤'];
+  const chName = (c: number) => (c <= 5 ? `第${CH[c]}章` : '尾声');
   const playLabel = () => {
     if (player.isPlaying) return '暂停';
-    if (player.cueIndex >= leg.cues.length - 1 && finished) return legIdx + 1 < LEGS.length ? `下一段 第${CH[LEGS[legIdx + 1].chapter]}章` : '再听一遍';
-    return player.cueIndex >= 0 ? '继续' : `播放第${CH[leg.chapter]}章`;
+    if (player.cueIndex >= leg.cues.length - 1 && finished) return legIdx + 1 < LEGS.length ? `下一段：${chName(LEGS[legIdx + 1].chapter)}` : '再听一遍';
+    return player.cueIndex >= 0 ? '继续' : `播放${chName(leg.chapter)}`;
   };
   let finished = false;
   const setLabel = () => { $('btn-play').querySelector('.lbl')!.textContent = playLabel(); };
