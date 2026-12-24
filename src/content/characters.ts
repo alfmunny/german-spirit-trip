@@ -95,7 +95,7 @@ export const CHARACTERS: Character[] = [
     life: T('很久很久以前，书都是用手一个字一个字抄的，一本书要抄好几年。古腾堡在美因茨想出一个办法：做很多金属小字母，排在一起，涂上墨，压在纸上。这样一下子就能印出很多页。从那以后，书变多了，很多人都能读书了。',
             'Früher schrieb man Bücher mit der Hand ab. Gutenberg goss kleine Buchstaben aus Metall, setzte sie zusammen und druckte. So gab es plötzlich viele Bücher.'),
     works: [
-      { title: T('古腾堡圣经', 'Gutenberg-Bibel'), year: 1455,
+      { title: T('古腾堡圣经：一本书是怎么印出来的', 'Gutenberg-Bibel'), year: 1454, tale: 'tale:gutenberg-bibel',
         retelling: T('古腾堡印的第一本大书是《圣经》，每一页都有两栏字，有的还画了彩色的花边。现在全世界只剩下几十本，美因茨的博物馆里就有。',
                         'Sein erstes großes Buch war die Bibel. Heute gibt es nur noch wenige, eine liegt in Mainz.') },
     ],
@@ -155,7 +155,7 @@ export const CHARACTERS: Character[] = [
     life: T('托马斯·曼出生在吕贝克一个做生意的大家庭里，家里的房子就在老城。他写了一本很厚的书，讲一个吕贝克大家庭几代人的故事。后来他得了诺贝尔文学奖。他也很喜欢歌德，还写过一本关于歌德在魏玛的小说。',
             'Thomas Mann kam in Lübeck aus einer Kaufmannsfamilie. Er schrieb über eine Lübecker Familie, bekam den Nobelpreis und schrieb auch einen Roman über Goethe in Weimar.'),
     works: [
-      { title: T('布登勃洛克一家（简单说）', 'Buddenbrooks (ganz kurz)'), year: 1901,
+      { title: T('布登勃洛克一家（儿童版）', 'Buddenbrooks'), year: 1901, tale: 'tale:buddenbrooks',
         retelling: T('这本书讲一个吕贝克商人家庭，爷爷、爸爸、孩子，一代一代地生活，家里有时开心，有时难过。吕贝克老城里还有一座“布登勃洛克之家”。',
                         'Eine Lübecker Kaufmannsfamilie über mehrere Generationen. In Lübeck gibt es das Buddenbrookhaus.') },
     ],
@@ -168,7 +168,12 @@ export const CHARACTERS: Character[] = [
     appears: [],
     life: T('路德在埃尔福特上大学，后来成了修士。他躲在瓦尔特堡城堡里，用不到三个月把圣经的一部分翻译成大家都听得懂的德语。靠古腾堡的印刷术，这本书传遍了德国，很多人学会了同一种德语。',
             'Luther studierte in Erfurt. Auf der Wartburg übersetzte er das Neue Testament in ein Deutsch, das alle verstanden. Dank Gutenbergs Druck las es bald ganz Deutschland.'),
-    works: [],
+    works: [
+      { title: T('我从高高的天上来（圣诞歌）', 'Vom Himmel hoch, da komm ich her'), year: 1535, tale: 'tale:vomhimmelhoch',
+        retelling: T('路德给自己的孩子们写了一首圣诞歌：天使从天上飞下来，告诉牧羊人，伯利恒有一个小宝宝出生了。五百年后的今天，德国人圣诞节还在唱。', 'Luther schrieb seinen Kindern ein Weihnachtslied vom Engel, der den Hirten die gute Nachricht bringt. Man singt es bis heute.') },
+      { title: T('德语圣经', 'Die Lutherbibel'), year: 1522, tale: 'tale:lutherbibel',
+        retelling: T('路德藏在瓦尔特堡，用十一个星期把《新约》翻译成大家都听得懂的德语。他去听市场上的人和街上的孩子怎么说话，再照着写。', 'Auf der Wartburg übersetzte Luther in elf Wochen das Neue Testament in ein Deutsch, das alle verstanden.') },
+    ],
   },
 ];
 
