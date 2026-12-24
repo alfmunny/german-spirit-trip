@@ -15,6 +15,7 @@
 //   drawings, added in the content pipeline; `icon` is the placeholder.
 // - Casting is a proposal; the family can change it here.
 import type { Bi } from './types';
+import { COMPOSERS } from './composers';
 
 const T = (zh: string, de: string): Bi => ({ zh, de });
 
@@ -177,6 +178,35 @@ export const CHARACTERS: Character[] = [
         retelling: T('路德藏在瓦尔特堡，用十一个星期把《新约》翻译成大家都听得懂的德语。他去听市场上的人和街上的孩子怎么说话，再照着写。', 'Auf der Wartburg übersetzte Luther in elf Wochen das Neue Testament in ein Deutsch, das alle verstanden.') },
     ],
   },
+  ...COMPOSERS,
 ];
 
 export const characterById = (id: string) => CHARACTERS.find((c) => c.id === id);
+
+// "谁认识谁" for the writers (the composers carry theirs in composers.ts).
+const WRITER_KNOWS: Record<string, { id: string; how: Bi }[]> = {
+  'person:goethe': [
+    { id: 'person:schiller', how: T('最好的朋友。他们在魏玛一起写作，十年里写了一千多封信。', 'Beste Freunde: In Weimar schrieben sie sich über tausend Briefe.') },
+    { id: 'person:mendelssohn', how: T('十二岁的费利克斯来魏玛给他弹琴，在他家住了十六天。', 'Der zwölfjährige Felix spielte ihm in Weimar sechzehn Tage lang vor.') },
+    { id: 'person:beethoven', how: T('1812 年夏天，他和贝多芬在特普利采见面，一起散步。', 'Im Sommer 1812 traf er Beethoven in Teplitz.') },
+    { id: 'person:thomas-mann', how: T('一百年后，托马斯·曼写了一本关于老歌德的书，叫《绿蒂在魏玛》。', 'Thomas Mann schrieb später „Lotte in Weimar“ über den alten Goethe.') },
+  ],
+  'person:schiller': [
+    { id: 'person:goethe', how: T('最好的朋友，在魏玛住得很近，常常见面。', 'Bester Freund, in Weimar nur ein paar Straßen entfernt.') },
+    { id: 'person:beethoven', how: T('他们没见过面，可是贝多芬把他的《欢乐颂》写进了第九交响曲。', 'Sie trafen sich nie, aber Beethoven vertonte seine „Ode an die Freude“.') },
+  ],
+  'person:gutenberg': [
+    { id: 'person:luther', how: T('古腾堡去世几十年后，路德的书就是用他发明的印刷术印出来的。', 'Luthers Bibel wurde mit Gutenbergs Buchdruck gedruckt.') },
+  ],
+  'person:lessing': [
+    { id: 'person:mendelssohn', how: T('他最好的朋友摩西·门德尔松，是音乐家费利克斯·门德尔松的爷爷。', 'Sein bester Freund Moses Mendelssohn war der Großvater des Musikers Felix.') },
+  ],
+  'person:thomas-mann': [
+    { id: 'person:goethe', how: T('他最敬佩歌德，写了一本关于老歌德的书。', 'Er verehrte Goethe und schrieb „Lotte in Weimar“.') },
+  ],
+  'person:luther': [
+    { id: 'person:gutenberg', how: T('靠着古腾堡的印刷术，他的书很快传遍了德国。', 'Dank Gutenbergs Druck verbreiteten sich seine Schriften schnell.') },
+    { id: 'person:bach', how: T('巴赫用他写的歌写了很多音乐，比如《圣诞清唱剧》。', 'Bach vertonte seine Lieder, etwa im Weihnachtsoratorium.') },
+  ],
+};
+for (const c of CHARACTERS) c.knows ??= WRITER_KNOWS[c.id];

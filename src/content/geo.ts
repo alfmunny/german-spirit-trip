@@ -73,6 +73,7 @@ export const CITIES: City[] = [
   c('essen', '埃森', 'Essen', 7.012, 51.456, 3, 'nw'),
   c('hameln', '哈默尔恩', 'Hameln', 9.357, 52.104, 3, 'ni'),
   c('wolfsburg', '沃尔夫斯堡', 'Wolfsburg', 10.787, 52.423, 3, 'ni'),
+  c('bonn', '波恩', 'Bonn', 7.098, 50.737, 3, 'nw', ['贝多芬出生的城市，在莱茵河边。', 'Beethovens Geburtsstadt am Rhein.']),
   c('eisenach', '埃森纳赫', 'Eisenach', 10.319, 50.975, 3, 'th'),
   c('jena', '耶拿', 'Jena', 11.589, 50.927, 3, 'th'),
   c('coburg', '科堡', 'Coburg', 10.964, 50.258, 3, 'by'),

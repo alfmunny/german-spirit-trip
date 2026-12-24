@@ -201,6 +201,84 @@ export const LUTHER_SVG = `
   <path d="M60 70 Q62 36 100 34 Q138 36 140 70 Q120 60 100 60 Q80 60 60 70 Z" fill="#1d1d20"/>
 </svg>`;
 
+
+// ---- composers (12/24) ----
+// Bach: big white curly wig; holds a sheet of music.
+export const BACH_SVG = `
+<svg class="figure bach" viewBox="0 0 200 260" role="img" aria-label="巴赫 Bach">
+  ${body('#5a4632', '#463627', '#f2cfae', `
+    <g transform="translate(156 74) rotate(10)"><rect width="26" height="34" rx="2" fill="#fffdf6" stroke="#c9b98f" stroke-width="1.5"/>
+    <path d="M4 9 h18 M4 15 h18 M4 21 h18 M4 27 h18" stroke="#8a7a5c" stroke-width="1"/><circle cx="9" cy="15" r="2.4" fill="#333"/><circle cx="16" cy="21" r="2.4" fill="#333"/></g>`)}
+  <path d="M86 150 Q100 166 114 150 Q108 172 100 176 Q92 172 86 150 Z" fill="#fffaf0"/>
+  <!-- big curly wig (his sign) -->
+  <g fill="#f1ede4" stroke="#d8d1c2" stroke-width="1.5">
+    <circle cx="66" cy="78" r="14"/><circle cx="62" cy="100" r="14"/><circle cx="64" cy="122" r="13"/>
+    <circle cx="134" cy="78" r="14"/><circle cx="138" cy="100" r="14"/><circle cx="136" cy="122" r="13"/>
+  </g>
+  ${face('#f2cfae', '#e98b7a')}
+  <path d="M66 80 Q64 48 100 46 Q136 48 134 80 Q128 62 100 62 Q72 62 66 80 Z" fill="#f1ede4" stroke="#d8d1c2" stroke-width="1.5"/>
+</svg>`;
+
+// Beethoven: wild dark hair and a red scarf; holds a conductor's baton.
+export const BEETHOVEN_SVG = `
+<svg class="figure beethoven" viewBox="0 0 200 260" role="img" aria-label="贝多芬 Beethoven">
+  ${body('#2f3d5a', '#232e45', '#f3d2b3', `<path d="M166 116 L184 74" stroke="#fffdf6" stroke-width="4" stroke-linecap="round"/>`)}
+  <!-- red scarf -->
+  <path d="M80 148 Q100 162 120 148 L118 160 Q100 172 82 160 Z" fill="#c0392b"/><path d="M108 160 L114 190 L104 186 Z" fill="#c0392b"/>
+  <!-- wild hair behind (his sign) -->
+  <path d="M58 96 Q48 60 70 44 Q84 30 100 38 Q118 28 132 42 Q154 58 142 98 Q150 80 138 70 Q130 56 100 56 Q70 56 62 70 Q52 80 58 96 Z" fill="#3a2e26"/>
+  ${face('#f3d2b3', '#e98b7a')}
+  <path d="M66 70 Q70 52 86 54 Q78 62 80 70 Q90 56 104 58 Q96 66 100 72 Q110 58 126 60 Q120 66 122 74 Q130 64 136 74 Q132 52 100 50 Q70 50 66 70 Z" fill="#3a2e26"/>
+  <path d="M84 80 L94 82 M106 82 L116 80" stroke="#3a2e26" stroke-width="3" stroke-linecap="round"/>
+</svg>`;
+
+// Mendelssohn: young, dark curly hair and sideburns; holds a little sketchbook (he loved drawing).
+export const MENDELSSOHN_SVG = `
+<svg class="figure mendelssohn" viewBox="0 0 200 260" role="img" aria-label="门德尔松 Mendelssohn">
+  ${body('#2e5e4e', '#234a3d', '#f3d6bc', `
+    <g transform="translate(156 80) rotate(8)"><rect width="28" height="22" rx="2" fill="#fffdf6" stroke="#c9b98f" stroke-width="1.5"/>
+    <path d="M3 18 L10 9 L15 14 L20 7 L26 18 Z" fill="#7aa6c9"/><circle cx="21" cy="6" r="2.5" fill="#f2c14e"/></g>`)}
+  <path d="M84 148 L100 166 L116 148 L110 146 L100 158 L90 146 Z" fill="#fffaf0"/>
+  <path d="M94 160 Q100 166 106 160 L104 168 Q100 172 96 168 Z" fill="#1d1d20"/>
+  ${face('#f3d6bc', '#e98b7a')}
+  <!-- dark curls and sideburns (his sign) -->
+  <g fill="#2b211b"><circle cx="72" cy="66" r="11"/><circle cx="88" cy="56" r="12"/><circle cx="106" cy="54" r="12"/><circle cx="124" cy="60" r="11"/><circle cx="132" cy="74" r="9"/><circle cx="68" cy="80" r="8"/></g>
+  <path d="M66 84 Q64 104 72 114 L74 90 Z" fill="#2b211b"/><path d="M134 84 Q136 104 128 114 L126 90 Z" fill="#2b211b"/>
+</svg>`;
+
+// Liszt: long straight hair to the shoulders, black coat; plays a tiny piano keyboard.
+export const LISZT_SVG = `
+<svg class="figure liszt" viewBox="0 0 200 260" role="img" aria-label="李斯特 Liszt">
+  <!-- long hair behind (his sign) -->
+  <path d="M60 80 Q56 140 66 156 L134 156 Q144 140 140 80 Z" fill="#9a9488"/>
+  ${body('#1f1f24', '#141418', '#f2cfae', '',
+  `<g transform="translate(40 196)"><rect width="50" height="18" rx="3" fill="#fffdf6" stroke="#333" stroke-width="1.5"/>
+    <path d="M10 0 V18 M20 0 V18 M30 0 V18 M40 0 V18" stroke="#333" stroke-width="1.2"/>
+    <rect x="7" y="0" width="5" height="10" fill="#222"/><rect x="17" y="0" width="5" height="10" fill="#222"/><rect x="37" y="0" width="5" height="10" fill="#222"/></g>`)}
+  <path d="M90 148 L100 160 L110 148" stroke="#fffaf0" stroke-width="5" fill="none"/>
+  ${face('#f2cfae', '#e98b7a')}
+  <path d="M64 92 Q60 50 100 48 Q140 50 136 92 Q132 64 100 62 Q68 64 64 92 Z" fill="#a8a296"/>
+  <path d="M100 92 Q98 104 102 106" stroke="#d9a989" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+</svg>`;
+
+// Brahms: big white beard and a round tummy; holds a little moon for his lullaby.
+export const BRAHMS_SVG = `
+<svg class="figure brahms" viewBox="0 0 200 260" role="img" aria-label="勃拉姆斯 Brahms">
+  <ellipse cx="100" cy="250" rx="66" ry="7" fill="#000" opacity=".12"/>
+  <path d="M46 250 Q42 160 100 150 Q158 160 154 250 Z" fill="#6b5640"/>
+  <path d="M60 175 Q52 205 72 222" stroke="#6b5640" stroke-width="16" fill="none" stroke-linecap="round"/><circle cx="74" cy="222" r="7" fill="#f2cfae"/>
+  <g class="arm" style="transform-origin:140px 172px">
+    <path d="M140 172 Q166 150 168 120" stroke="#6b5640" stroke-width="16" fill="none" stroke-linecap="round"/>
+    <circle cx="168" cy="114" r="8" fill="#f2cfae"/>
+    <path d="M176 78 A16 16 0 1 0 186 104 A12 12 0 1 1 176 78 Z" fill="#f2c14e"/>
+  </g>
+  ${face('#f2cfae', '#e98b7a')}
+  <!-- big white beard (his sign) -->
+  <path d="M66 96 Q62 168 100 178 Q138 168 134 96 Q128 122 100 124 Q72 122 66 96 Z" fill="#f1ede4" stroke="#d8d1c2" stroke-width="1.5"/>
+  <path d="M84 112 Q100 104 116 112 Q100 118 84 112 Z" fill="#e4ded2"/>
+  <path d="M68 86 Q66 54 100 52 Q134 54 132 86 Q126 66 100 66 Q74 66 68 86 Z" fill="#e4ded2"/>
+</svg>`;
+
 // Real likenesses for the back of the card. Both paintings are public domain
 // (artists died long ago). The image files are added by the content pipeline
 // from Wikimedia Commons into public/portraits/ (not fetched at runtime).
@@ -224,4 +302,9 @@ export const FIGURES: Record<string, string> = {
   'person:lessing': LESSING_SVG,
   'person:thomas-mann': MANN_SVG,
   'person:luther': LUTHER_SVG,
+  'person:bach': BACH_SVG,
+  'person:beethoven': BEETHOVEN_SVG,
+  'person:mendelssohn': MENDELSSOHN_SVG,
+  'person:liszt': LISZT_SVG,
+  'person:brahms': BRAHMS_SVG,
 };
