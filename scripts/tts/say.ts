@@ -8,7 +8,9 @@
 //   say -v '?' | grep -Ei 'zh_CN|de_DE'                               # which voices are installed
 //   npx tsx scripts/tts/say.ts --zh "Yue (Premium)" --de "Anna (Premium)" --sample   # 3 test files
 //   npx tsx scripts/tts/say.ts --zh "Yue (Premium)" --de "Anna (Premium)"            # everything missing
-//   options: --groups intro,tour,leg   --langs zh   --rate 180   --jobs 4   --prune
+//   options: --groups intro,tour,leg   --langs zh   --rate 180   --jobs 4   --bitrate 32000   --prune
+// All of it is about 5,000 sentences (several hours of speech, a few hundred MB): start with
+// --langs zh --groups intro,tour,leg,cards,tales,legends and add the rest later.
 //
 // Output: public/audio/<lang>-<key>.m4a + public/audio/manifest.json, the same format the
 // ElevenLabs script writes (public/audio is git-ignored; `fly deploy` ships it).
@@ -32,7 +34,7 @@ async function record(text: string, voice: string, file: string, rate?: string) 
   const aiff = join(tmpdir(), `besi-${process.pid}-${Math.random().toString(36).slice(2)}.aiff`);
   await run('say', ['-v', voice, ...(rate ? ['-r', rate] : []), '-o', aiff, '--', text]);
   // AAC in .m4a: small, and Safari, Chrome and Firefox all play it.
-  await run('afconvert', ['-f', 'm4af', '-d', 'aac', '-b', '64000', aiff, file]);
+  await run('afconvert', ['-f', 'm4af', '-d', 'aac', '-b', opt('bitrate') ?? '32000', aiff, file]);
   await unlink(aiff).catch(() => {});
 }
 
