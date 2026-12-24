@@ -2,6 +2,7 @@
 // mouth = the point the river runs towards; used to orient Natural Earth segments (their
 // point order is not guaranteed source → mouth). into/at = the confluence marker.
 import type { Bi, LonLat } from './types';
+import { FAR_RIVERS } from './europe';
 
 const T = (zh: string, de: string): Bi => ({ zh, de });
 
@@ -31,11 +32,14 @@ export const RIVER_FLOW: Record<string, RiverFlow> = {
   spree: { mouth: [13.2, 52.53], into: 'elbe', at: [13.2, 52.535], story: T('施普雷河流过柏林，流进哈弗尔河，再流进易北河。', 'Die Spree fließt durch Berlin in die Havel und dann in die Elbe.') },
 };
 
+/** Also knows the rivers of the neighbouring countries. */
+export const flowOf = (id: string): RiverFlow | undefined => RIVER_FLOW[id] ?? FAR_RIVERS.find((r) => r.id === id)?.flow;
+
 /** The river and everything downstream of it, e.g. isar → donau. */
 export function downstream(id: string): string[] {
   const out = [id];
-  let cur = RIVER_FLOW[id];
-  while (cur?.into && !out.includes(cur.into)) { out.push(cur.into); cur = RIVER_FLOW[cur.into]; }
+  let cur = flowOf(id);
+  while (cur?.into && !out.includes(cur.into)) { out.push(cur.into); cur = flowOf(cur.into); }
   return out;
 }
-export const seaOf = (id: string) => RIVER_FLOW[downstream(id).at(-1)!]?.sea;
+export const seaOf = (id: string) => flowOf(downstream(id).at(-1)!)?.sea;

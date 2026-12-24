@@ -6,7 +6,9 @@ import { TRIP } from '../content/trip';
 import { CLUES } from '../content/quests';
 import type { Bi, LonLat } from '../content/types';
 import { project, projectLine, WORLD_H, WORLD_W } from './projection';
-import { RIVER_FLOW, downstream } from '../content/rivers';
+import { RIVER_FLOW, downstream, flowOf } from '../content/rivers';
+import europeData from '../data/europe.json';
+import { COUNTRIES, FAR_MOUNTAINS, FAR_PEAKS, FAR_RIVERS, GERMANY, RIVER_COUNTRIES, SEAS, countryById, type Country, type Sea } from '../content/europe';
 import { CANALS } from '../content/canals';
 import { ROADS } from '../content/roads';
 import { ANIMALS, type Animal } from '../content/animals';
@@ -16,12 +18,12 @@ import roadLines from '../data/roads.json';
 // ---------- feature registry ----------
 
 /** What the "图层" button can show or hide (user, 12/24: too much on the map at once). */
-export type LayerKey = 'river' | 'canal' | 'road' | 'mountain' | 'poi' | 'animal';
+export type LayerKey = 'river' | 'canal' | 'road' | 'mountain' | 'poi' | 'animal' | 'europe';
 /** Layers that stay hidden until the family switches them on. */
 export const OFF_AT_FIRST: LayerKey[] = ['canal', 'road', 'animal'];
-export const LAYER_OF: Partial<Record<Kind, LayerKey>> = { river: 'river', confluence: 'river', canal: 'canal', road: 'road', mountain: 'mountain', peak: 'mountain', poi: 'poi', animal: 'animal' };
+export const LAYER_OF: Partial<Record<Kind, LayerKey>> = { river: 'river', confluence: 'river', canal: 'canal', road: 'road', mountain: 'mountain', peak: 'mountain', poi: 'poi', animal: 'animal', country: 'europe', capital: 'europe', sea: 'europe' };
 
-export type Kind = 'state' | 'river' | 'mountain' | 'peak' | 'city' | 'poi' | 'confluence' | 'canal' | 'road' | 'animal';
+export type Kind = 'state' | 'river' | 'mountain' | 'peak' | 'city' | 'poi' | 'confluence' | 'canal' | 'road' | 'animal' | 'country' | 'capital' | 'sea';
 export interface MapFeature {
   id: string;            // 'river:donau'
   kind: Kind;
@@ -32,6 +34,8 @@ export interface MapFeature {
   at?: [number, number];        // world position (points)
   lines?: number[][];           // world polylines (rivers, ridges)
   rings?: number[][];           // world polygons (states)
+  far?: true;                   // outside Germany: belongs to the layer 'europe' as well
+  farLines?: number[][];        // the part of a German river beyond the German map (the Danube)
   data?: unknown;
 }
 
@@ -43,11 +47,17 @@ interface MapJson {
   lakes: { polygons: number[][][][] }[];
 }
 const MAP = mapData as unknown as MapJson;
+const EU = europeData as unknown as { countries: Record<string, number[][][][]>; rivers: Record<string, number[][]>; lakes: number[][][] };
+const MAJOR = ['rhein', 'donau', 'elbe', 'weser', 'main', 'oder', 'mosel', 'inn'];
+/** Below this zoom Germany is one country among others: its own small things step back. */
+const FAR_ZOOM = 0.6;
+const COUNTRY_TONES = [0xf5e8c8, 0xeddee0, 0xe3e9cf, 0xf3decc, 0xeae3cd, 0xe1e3e7];
 
 const COLORS = {
   sea: 0xbfe0ec,
   neighbour: 0xf4efe2,
   neighbourLine: 0xd8cfb8,
+  countryLine: 0xa8977a,
   stateLine: 0xffffff,
   river: 0x4a9fd8,
   canal: 0x18a3a8,
@@ -59,7 +69,7 @@ const COLORS = {
 };
 const FONT = '"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Helvetica Neue", Arial, sans-serif';
 
-interface Label { text: Text; minZ: number; maxZ?: number; feature?: string; size: number; x: number; y: number; ox: number; oy: number }
+interface Label { far?: true; text: Text; minZ: number; maxZ?: number; feature?: string; size: number; x: number; y: number; ox: number; oy: number }
 
 export class MapView {
   readonly app: Application;
@@ -113,7 +123,7 @@ export class MapView {
     if (zoomed) this.onZoom();
   }
   /** Allow zooming out to half of Europe (history), or back to the normal limits. */
-  wideZoom(on: boolean) { this.viewport.clampZoom({ minScale: this.fitScale * (on ? 0.2 : 0.7), maxScale: this.fitScale * 14 }); }
+  wideZoom(on: boolean) { this.viewport.clampZoom({ minScale: this.fitScale * (on ? 0.2 : 0.22), maxScale: this.fitScale * 14 }); }
   private keptInPast(id: string | undefined) {
     if (!id || this.pastHide.has(id)) return false;
     const f = this.features.get(id);
@@ -126,7 +136,7 @@ export class MapView {
   private stateGfx = new Map<string, Graphics>();
   private riverGfx!: Graphics;
   private flowGfx!: Graphics;
-  private flowLines: { river: string; pts: number[]; cum: number[]; len: number; major: boolean }[] = [];
+  private flowLines: { river: string; pts: number[]; cum: number[]; len: number; major: boolean; far?: true }[] = [];
   private flowPhase = 0; private flowAcc = 0;
   flowOn = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   private litGfx!: Graphics;
@@ -166,6 +176,7 @@ export class MapView {
     this.drawStates();
     this.drawMountains();
     this.drawWater();
+    this.drawEurope();
     this.litGfx = this.layers.lit.addChild(new Graphics());
     this.routeGfx = this.layers.route.addChild(new Graphics());
     this.drawPlaces();
@@ -181,12 +192,117 @@ export class MapView {
 
   // ---------- drawing ----------
 
+  private euRings = new Map<string, number[][]>();
+  private euFill!: Graphics;
+  private euLine!: Graphics;
+  private farRiverGfx!: Graphics;
+  /** Countries, capitals, seas, rivers and mountains around Germany (user, 12/24). */
+  private drawEurope() {
+    const add = (f: MapFeature) => { this.features.set(f.id, f); return f; };
+    for (const c of [GERMANY, ...COUNTRIES]) {
+      const rings = c.id === 'de' ? MAP.germany.map((p) => projectLine(p[0])) : this.euRings.get(c.shape);
+      if (!rings) continue;
+      const f = add({ id: 'country:' + c.id, kind: 'country', name: c.name, icon: c.flag, rings, at: project(c.labelAt), data: c, far: true });
+      const label = { zh: `${c.flag} ${c.name.zh}`, de: c.name.de };
+      const style: TextStyleOptions = { fontSize: c.level === 3 ? 12 : 15, fill: 0x6d5a3a, fontWeight: '700' };
+      const [x, y] = f.at!;
+      if (c.id === 'de') this.addLabel(f.id, label, x, y, { ...style, fontSize: 18 }, 0, FAR_ZOOM, 0, -16);
+      else if (c.near) {
+        const [nx, ny] = project(c.near);
+        this.addLabel(f.id, label, x, y, style, 0, 0.7, 0, -16);
+        this.addLabel(f.id, label, nx, ny, style, 0.7, undefined, 0, -16);
+      } else this.addLabel(f.id, label, x, y, style, c.id === 'li' ? 2 : ['ad', 'sm', 'mt', 'xk', 'me'].includes(c.id) ? 0.6 : 0, undefined, 0, -16);
+      if (c.id === 'de') continue;
+      const [cx, cy] = project(c.capital.at);
+      const cf = add({ id: 'capital:' + c.id, kind: 'capital', name: c.capital.name, icon: '⭐', at: [cx, cy], data: c, far: true,
+        facts: { zh: `${c.name.zh}的首都。${c.capital.facts?.zh ?? ''}`, de: `Hauptstadt: ${c.name.de}. ${c.capital.facts?.de ?? ''}`.trim() } });
+      const node = new Container();
+      node.position.set(cx, cy);
+      node.addChild(new Graphics()).star(0, 0, 5, 9, 4.2).fill(0xd9534f).stroke({ width: 2, color: 0xffffff });
+      this.layers.places.addChild(node);
+      this.pointNodes.set(cf.id, node);
+      this.addLabel(cf.id, c.capital.name, cx, cy, { fontSize: 12, fill: COLORS.ink, fontWeight: '500' }, c.level === 3 ? 0.7 : 0.45, undefined, 0, 9);
+    }
+    for (const s of SEAS) {
+      const [x, y] = project(s.at);
+      add({ id: 'sea:' + s.id, kind: 'sea', name: s.name, facts: s.facts, icon: s.icon, at: [x, y], data: s, far: true });
+      this.addLabel('sea:' + s.id, s.name, x, y, { fontSize: s.lake ? 11 : 16, fill: 0x2f7fb5, fontStyle: 'italic', fontWeight: '600' }, s.minZ, undefined, 0, -16);
+    }
+    this.farRiverGfx = this.layers.water.addChildAt(new Graphics(), 0);
+    const flow = (river: string, pts: number[], major: boolean) => {
+      const cum = [0];
+      for (let k = 2; k < pts.length; k += 2) cum.push(cum[cum.length - 1] + Math.hypot(pts[k] - pts[k - 2], pts[k + 1] - pts[k - 1]));
+      this.flowLines.push({ river, pts, cum, len: cum[cum.length - 1], major, far: true });
+    };
+    for (const r of FAR_RIVERS) {
+      const line = projectLine(EU.rivers[r.id]);
+      const f = add({ id: 'river:' + r.id, kind: 'river', name: r.name, lines: [line], far: true, data: r });
+      const [x, y] = pointAt(line, 0.5);
+      this.addLabel(f.id, r.name, x, y, { fontSize: r.big ? 12 : 11, fill: 0x2a6fa8, fontStyle: 'italic' }, r.big ? 0.55 : 1.1, undefined, 0, -34);
+      flow(r.id, line, !!r.big);
+    }
+    // The Danube goes on where the German map ends.
+    const donau = this.features.get('river:donau')!;
+    const rest = projectLine(EU.rivers.donau.filter(([lon]) => lon >= 17.18));
+    donau.farLines = [rest];
+    flow('donau', rest, true);
+    const [dx, dy] = project([19.0, 46.4]);
+    this.addLabel(donau.id, donau.name, dx, dy, { fontSize: 14, fill: 0x2a6fa8, fontStyle: 'italic', fontWeight: '600' }, 0.3, undefined, 0, -16);
+    this.labels[this.labels.length - 1].far = true;
+    const g = this.farMountainGfx = this.layers.terrain.addChildAt(new Graphics(), 0);
+    for (const m of FAR_MOUNTAINS) {
+      const line = projectLine(m.ridge);
+      add({ id: 'mountain:' + m.id, kind: 'mountain', name: m.name, facts: m.facts, lines: [line], data: m, far: true });
+      const w = m.big ? 1.6 : 1;
+      g.poly(line, false).stroke({ width: 40 * w, color: COLORS.ridge, alpha: 0.18, cap: 'round', join: 'round' });
+      g.poly(line, false).stroke({ width: 18 * w, color: COLORS.ridge, alpha: 0.18, cap: 'round', join: 'round' });
+      const n = Math.max(3, Math.round(polylineLength(line) / (75 * w)));
+      for (let i = 0; i < n; i++) triangle(g, ...pointAt(line, (i + 0.5) / n), 15 * w);
+      const [x, y] = pointAt(line, 0.5);
+      this.addLabel('mountain:' + m.id, m.name, x, y, { fontSize: 12, fill: 0x7a5c32, fontStyle: 'italic' }, m.big ? 0.35 : 0.8, undefined, 0, 8);
+    }
+    for (const p of FAR_PEAKS) {
+      const f = add({ id: 'peak:' + p.id, kind: 'peak', name: p.name, icon: p.icon ?? '⛰️', at: project(p.at), far: true,
+        facts: { zh: `海拔 ${p.m} 米。${p.fun?.zh ?? ''}`, de: `${p.m} m hoch. ${p.fun?.de ?? ''}`.trim() } });
+      this.addPoint(f, 18);
+      this.addLabel(f.id, { zh: `${p.name.zh} ${p.m}m`, de: `${p.name.de} ${p.m} m` }, ...f.at!, { fontSize: 11, fill: 0x7a5c32 }, 1.2, undefined, 0, 16);
+    }
+  }
+  private farMountainGfx!: Graphics;
+  /** The whole picture: from the North Sea to the Black Sea. */
+  showEurope() { const [x, y] = project([18, 48.6]); this.flyTo(x, y, 0.36, 1600); }
+  /** Flies out until all these points fit on the screen. */
+  flyToSee(pts: [number, number][], time = 1800) {
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const { w, h } = this.freeView();
+    const s = Math.min(w / ((x1 - x0) * 1.15 + 300), h / ((y1 - y0) * 1.15 + 300));
+    this.flyBeside((x0 + x1) / 2, (y0 + y1) / 2, Math.max(0.24, Math.min(2, s / this.fitScale)), time);
+  }
+  /** The part of the screen that an open card leaves free: left of it, or above it on a phone. */
+  private freeView() {
+    const W = this.viewport.screenWidth, H = this.viewport.screenHeight;
+    return W > 700 ? { w: W - 400, h: H - 90 } : { w: W, h: H * 0.42 - 90 };
+  }
+  /** Like flyTo, but the point ends up in the middle of the free part. */
+  flyBeside(x: number, y: number, zoom: number, time = 1200) {
+    const s = this.fitScale * zoom, wide = this.viewport.screenWidth > 700;
+    this.flyTo(x + (wide ? 200 / s : 0), y + (wide ? 45 : this.viewport.screenHeight * 0.29 - 45) / s, zoom, time);
+  }
+
   private drawBase() {
     const g = this.layers.base.addChild(new Graphics());
-    g.rect(-2000, -2000, WORLD_W + 4000, WORLD_H + 4000).fill(COLORS.sea);
-    for (const c of MAP.countries) {
-      for (const poly of c.polygons) g.poly(projectLine(poly[0])).fill(COLORS.neighbour).stroke({ width: 2, color: COLORS.neighbourLine });
+    g.rect(-14000, -14000, 34000, 34000).fill(COLORS.sea);
+    // The land around Germany is always there, plain; the layer 'europe' adds colours, names and rivers.
+    for (const [shape, polys] of Object.entries(EU.countries)) {
+      if (shape !== 'deu') this.euRings.set(shape, polys.map((p) => projectLine(p[0])));
     }
+    for (const rings of this.euRings.values()) for (const r of rings) g.poly(r).fill(COLORS.neighbour);
+    this.euFill = this.layers.base.addChild(new Graphics());
+    for (const c of COUNTRIES) for (const r of this.euRings.get(c.shape) ?? []) this.euFill.poly(r).fill(COUNTRY_TONES[c.tone]);
+    this.euLine = this.layers.base.addChild(new Graphics());
+    const lakes = this.layers.base.addChild(new Graphics());
+    for (const l of EU.lakes) lakes.poly(projectLine(l)).fill(COLORS.sea);
     // Soft shadow under Germany so it lifts off the page like a game board.
     const shadow = this.layers.base.addChild(new Graphics());
     for (const poly of MAP.germany) shadow.poly(projectLine(poly[0]).map((v, i) => v + (i % 2 ? 10 : 6))).fill({ color: 0x6b5a3a, alpha: 0.25 });
@@ -207,13 +323,13 @@ export class MapView {
       const big = rings.reduce((a, b) => (b.length > a.length ? b : a));
       const [cx, cy] = info.labelAt ? project(info.labelAt) : centroid(big);
       const small = s.id === 'hb' || s.id === 'hh' || s.id === 'be';
-      if (!small) this.addLabel(f.id, info.name, cx, cy, { fontSize: 15, fill: 0x8a7a5c, fontWeight: '600', letterSpacing: 1 }, 0, 3.2);
+      if (!small) this.addLabel(f.id, info.name, cx, cy, { fontSize: 15, fill: 0x8a7a5c, fontWeight: '600', letterSpacing: 1 }, FAR_ZOOM, 3.2);
     }
     this.redrawStates();
   }
 
   private redrawStates() {
-    const w = 2.2 / this.viewport.scale.x;
+    const w = (this.zoom < FAR_ZOOM ? 1 : 2.2) / this.viewport.scale.x;
     for (const s of MAP.states) {
       const info = STATES.find((x) => x.id === s.id)!;
       const g = this.stateGfx.get(s.id)!;
@@ -237,10 +353,11 @@ export class MapView {
   private off(kind: Kind) {
     const k = LAYER_OF[kind];
     // The past has no motorways or canals, but always its rivers.
-    if (this.past && (k === 'canal' || k === 'road' || k === 'river' || k === 'animal')) return k !== 'river';
+    if (this.past && (k === 'canal' || k === 'road' || k === 'river' || k === 'animal' || k === 'europe')) return k !== 'river';
     return !!k && this.hiddenLayers.has(k);
   }
-  private isOff(id?: string) { const f = id ? this.features.get(id) : undefined; return !!f && this.off(f.kind) && !this.lit.has(f.id) && this.selected !== f.id; }
+  private get europeOff() { return this.past || this.hiddenLayers.has('europe'); }
+  private isOff(id?: string) { const f = id ? this.features.get(id) : undefined; return !!f && (this.off(f.kind) || (!!f.far && this.europeOff)) && !this.lit.has(f.id) && this.selected !== f.id; }
 
   private mountainGfx!: Graphics;
   private drawMountains() {
@@ -335,7 +452,7 @@ export class MapView {
   /** Leaf-boat game: a 🍃 floats down a river and every river after it to the sea. */
   private leafStop: (() => void) | null = null;
   stopLeaf() { this.leafStop?.(); }
-  leafBoat(riverId: string, onStep: (river: string) => void, onDone: () => void) {
+  leafBoat(riverId: string, onStep: (river: string) => void, onDone: () => void, onCountry: (c: Country) => void = () => {}) {
     this.stopLeaf();
     const chain = downstream(riverId);
     const path: number[] = [];
@@ -344,20 +461,25 @@ export class MapView {
     for (const id of chain) {
       const lines = this.flowLines.filter((l) => l.river === id);
       if (!lines.length) break;
-      // Longest oriented segment, entered at the point nearest the confluence.
-      const L = lines.reduce((a, b) => (b.len > a.len ? b : a));
+      // The whole river in one line where we have it, else the longest oriented segment;
+      // entered at the point nearest the confluence.
+      const L = EU.rivers[id] ? { pts: projectLine(EU.rivers[id]) } : lines.reduce((a, b) => (b.len > a.len ? b : a));
       let k0 = 0;
       if (from) { let best = Infinity; for (let k = 0; k < L.pts.length; k += 2) { const d = Math.hypot(L.pts[k] - from[0], L.pts[k + 1] - from[1]); if (d < best) { best = d; k0 = k; } } }
-      steps.push({ river: id, at: path.length });
+      steps.push({ river: id, at: polylineLength(path) });   // distance along the way
       for (let k = k0; k < L.pts.length; k++) path.push(L.pts[k]);
-      const fl = RIVER_FLOW[id];
+      const fl = flowOf(id);
       from = fl?.into && fl.at ? project(fl.at) : null;
     }
     if (path.length < 4) { onDone(); return; }
     const leaf = this.layers.fx.addChild(new Text({ text: '🍃', style: { fontSize: 64, fontFamily: FONT }, resolution: 2 }));
     leaf.anchor.set(0.5);
     const total = polylineLength(path);
-    const dur = Math.min(40, 8 + total / 60);   // seconds
+    const dur = Math.min(55, 8 + total / 60);   // seconds
+    // Countries on the way are called out once each when the leaf comes near them.
+    // Each river brings its own list; the country we are already in is not news.
+    const ahead = new Set<string>(), called = new Set<string>();
+    let sinceCall = 0;
     let t = 0, stepIdx = -1;
     const run = (tk: { deltaMS: number }) => {
       t += tk.deltaMS / 1000 / dur;
@@ -366,11 +488,21 @@ export class MapView {
       leaf.scale.set(0.5 / this.viewport.scale.x * 1.2);
       leaf.rotation = Math.sin(t * 40) * 0.3;
       const vp = this.viewport; const c = vp.center;
-      vp.moveCenter(c.x + (x - c.x) * 0.05, c.y + (y - c.y) * 0.05);
+      this.setCamera(c.x + (x - c.x) * 0.05, c.y + (y - c.y) * 0.05, vp.scale.x + (this.fitScale * (total > 2500 ? 1.1 : 2.2) - vp.scale.x) * 0.02);
+      sinceCall += tk.deltaMS;
+      if (sinceCall > 1300) for (const id of ahead) {
+        const f = this.features.get('country:' + id);
+        if (!f?.rings!.some((r) => pointInRing(r, x, y) || distToPolyline(r, x, y) < 22)) continue;
+        ahead.delete(id); called.add(id); sinceCall = 0; onCountry(countryById(id)!);
+        break;
+      }
       // which river are we on?
-      const idx = Math.floor(Math.min(1, t) * (path.length / 2)) * 2;
-      let si = 0; for (let j = 0; j < steps.length; j++) if (steps[j].at <= idx) si = j;
-      if (si !== stepIdx) { stepIdx = si; onStep(steps[si].river); }
+      const gone = Math.min(1, t) * total;
+      let si = 0; for (let j = 0; j < steps.length; j++) if (steps[j].at <= gone) si = j;
+      if (si !== stepIdx) { stepIdx = si; onStep(steps[si].river);
+        const here = countryAt(x, y, this.features);
+        for (const id of RIVER_COUNTRIES[steps[si].river] ?? ['de']) if (id !== here && !called.has(id)) ahead.add(id);
+      }
       if (t >= 1) { this.app.ticker.remove(run); this.leafStop = null; setTimeout(() => leaf.destroy(), 1500); onDone(); }
     };
     this.flyTo(path[0], path[1], 2.2, 900);
@@ -392,6 +524,7 @@ export class MapView {
     this.flowPhase = (this.flowPhase + step * 0.022 / Math.max(0.6, s)) % spacing;
     const vb = this.viewport.getVisibleBounds();
     for (const fl of this.flowLines) {
+      if ((fl.far && this.europeOff) || !this.riverShown(fl.river)) continue;
       const r = (fl.major ? 1.6 : 1.1) * Math.max(1, 1.4 / s);
       let k = 1;
       for (let d = this.flowPhase; d < fl.len; d += spacing) {
@@ -415,17 +548,38 @@ export class MapView {
     for (const l of lines) g.poly(l, false).stroke({ width: w * 0.3, color: 0xffffff, cap: 'round', join: 'round' });
   }
 
+  /** Far out only the big rivers are drawn (and can be tapped). */
+  private riverShown(id: string) {
+    const far = this.features.get('river:' + id);
+    if (far?.far) return this.lit.has(far.id) || this.selected === far.id || this.zoom >= ((far.data as { big?: true }).big ? 0 : 0.8);
+    return this.zoom >= FAR_ZOOM || MAJOR.includes(id) || this.lit.has('river:' + id) || this.selected === 'river:' + id;
+  }
+  private redrawEurope(s: number) {
+    const on = !this.europeOff, g = this.farRiverGfx.clear();
+    this.euFill.visible = on;
+    this.farMountainGfx.visible = on && !this.off('mountain');
+    this.euLine.clear();
+    for (const rings of this.euRings.values()) for (const r of rings) this.euLine.poly(r).stroke({ width: Math.max(2, (on ? 1.3 : 0.8) / s), color: on ? COLORS.countryLine : COLORS.neighbourLine, join: 'round' });
+    if (!on || this.off('river')) return;
+    const w = (big: boolean) => (this.zoom < FAR_ZOOM ? (big ? 1.7 : 1) / s : Math.min(big ? 7 : 4.5, Math.max(big ? 3.2 : 2, (big ? 4 : 2.4) / s)));
+    for (const r of FAR_RIVERS) if (this.riverShown(r.id)) g.poly(this.features.get('river:' + r.id)!.lines![0], false).stroke({ width: w(!!r.big), color: COLORS.river, cap: 'round', join: 'round' });
+    for (const l of this.features.get('river:donau')!.farLines!) g.poly(l, false).stroke({ width: this.zoom < FAR_ZOOM ? 2.4 / s : w(true), color: COLORS.river, cap: 'round', join: 'round' });
+  }
+
   private redrawWater() {
     const s = this.viewport.scale.x;
     const g = this.riverGfx;
     g.clear();
     this.mountainGfx.visible = !this.off('mountain');
+    this.redrawEurope(s);
     this.drawRoads(s);
     if (!this.off('river')) for (const r of MAP.rivers) {
-      const major = ['rhein', 'donau', 'elbe', 'weser', 'main', 'oder', 'mosel', 'inn'].includes(r.id);
+      const major = MAJOR.includes(r.id);
+      if (!this.riverShown(r.id)) continue;
       const f = this.features.get('river:' + r.id)!;
       const w = Math.max(major ? 3.2 : 2, (major ? 4 : 2.4) / s * (this.zoom > 3 ? 1.2 : 1));
       for (const l of f.lines!) g.poly(l, false).stroke({ width: Math.min(w, major ? 7 : 4.5), color: COLORS.river, cap: 'round', join: 'round' });
+      if (this.zoom < FAR_ZOOM) for (const l of f.lines!) g.poly(l, false).stroke({ width: 2 / s, color: COLORS.river, cap: 'round', join: 'round' });
     }
     // Canals: teal with a pale centre line, so they never look like a river.
     if (!this.off('canal')) for (const c of CANALS) {
@@ -572,7 +726,7 @@ export class MapView {
     const vp = this.viewport;
     const sx = vp.screenWidth / 1700, sy = (vp.screenHeight - 90) / 2250;
     this.fitScale = Math.min(sx, sy);
-    vp.clampZoom({ minScale: this.fitScale * 0.7, maxScale: this.fitScale * 14 });
+    vp.clampZoom({ minScale: this.fitScale * 0.22, maxScale: this.fitScale * 14 });
     vp.setZoom(this.fitScale, true);
     vp.moveCenter(1200, 1520);
   }
@@ -593,7 +747,9 @@ export class MapView {
       l.text.scale.set(k * 0.5);
       l.text.position.set(l.x + l.ox * k, l.y + l.oy * k);
       const forced = l.feature && (this.lit.has(l.feature) || this.selected === l.feature);
-      l.text.visible = !!forced || (!this.isOff(l.feature) && z >= l.minZ && (l.maxZ === undefined || z <= l.maxZ));
+      const twoNames = l.feature?.startsWith('country:') || l.feature === 'river:donau';   // two labels for one thing: never both by force
+      l.text.visible = (!!forced && !twoNames) || (!this.isOff(l.feature) && z >= l.minZ && (l.maxZ === undefined || z <= l.maxZ));
+      if (l.far && this.europeOff) l.text.visible = false;
       if (this.past && !this.keptInPast(l.feature) && !(l.feature && this.lit.has(l.feature))) l.text.visible = false;
     }
     for (const [id, node] of this.pointNodes) {
@@ -608,19 +764,21 @@ export class MapView {
       }
       if (f.kind === 'confluence') {
         node.visible = this.lit.has(id) || this.selected === id || z >= 1.6;
+      } else if (f.kind === 'capital') {
+        node.visible = this.lit.has(id) || this.visited.has(id) || this.selected === id || z >= ((f.data as Country).level === 3 ? 0.42 : 0.28);
       } else if (f.kind === 'poi' || f.kind === 'peak') {
         // Icons come in levels (user, 12/24): trip stops and story places first, clue spots and
         // planned visits when zoomed in a little, everything else only when zoomed in more.
-        const t = f.kind === 'peak' ? 2.0 : [0, 1.0, 1.5, 2.3][this.tierOf(id)];
+        const t = f.far ? 0.8 : f.kind === 'peak' ? 2.0 : [0, FAR_ZOOM, 1.5, 2.3][this.tierOf(id)];
         const show = this.lit.has(id) || this.visited.has(id) || this.selected === id || z >= t;
         node.visible = show;
         this.stylePoint(id, node);
       } else if (f.kind === 'animal') {
-        node.visible = this.lit.has(id) || this.visited.has(id) || this.selected === id || z >= ((f.data as Animal).level === 1 ? 0 : 1.5);
+        node.visible = this.lit.has(id) || this.visited.has(id) || this.selected === id || z >= ((f.data as Animal).level === 1 ? FAR_ZOOM : 1.5);
         this.stylePoint(id, node);
       } else if (f.kind === 'city') {
         const rank = (f.data as { rank: number }).rank;
-        node.visible = rank <= 2 || z >= (this.tales.has(id) ? 1.2 : 2.0) || this.lit.has(id);
+        node.visible = z < FAR_ZOOM ? id === 'city:berlin' || this.lit.has(id) : rank <= 2 || z >= (this.tales.has(id) ? 1.2 : 2.0) || this.lit.has(id);
       }
       if (this.isOff(id)) node.visible = false;
     }
@@ -678,6 +836,7 @@ export class MapView {
       const f = this.features.get(id)!;
       node.position.set(...f.at!);
       if (!node.visible) continue;
+      if (f.kind === 'capital') continue;
       if (f.kind === 'city') {
         // Only the big ring markers of our own stops push icons away; a small city dot may sit under an icon.
         if ((f.data as { rank: number }).rank === 1) placed.push({ x: f.at![0] * s, y: f.at![1] * s, r: 14 * m });
@@ -726,6 +885,9 @@ export class MapView {
     if (f?.kind === 'city') r = [0, 100, 80, 60][(f.data as { rank: number }).rank] ?? 60;
     else if (f?.kind === 'poi') r = this.tales.has(id) ? 58 : 50;
     else if (f?.kind === 'animal') r = 59;
+    else if (f?.kind === 'country') r = [0, 88, 78, 45][(f.data as Country).level];
+    else if (f?.kind === 'capital') r = [0, 70, 65, 40][(f.data as Country).level];
+    else if (f?.kind === 'sea') r = (f.data as Sea).lake ? 32 : 72;
     else if (f?.kind === 'river') r = 35;
     else if (f?.kind === 'canal') r = 33;
     else if (f?.kind === 'road') r = 34;
@@ -752,7 +914,7 @@ export class MapView {
     for (const [id, node] of this.pointNodes) {
       if (!node.visible) continue;
       const f = this.features.get(id)!;
-      const rad = f.kind === 'city' ? 8 * m : Number(node.label) * 0.62 * m;
+      const rad = f.kind === 'city' || f.kind === 'capital' ? 8 * m : Number(node.label) * 0.62 * m;
       const x = node.position.x * s, y = node.position.y * s;
       placed.push({ x0: x - rad, y0: y - rad, x1: x + rad, y1: y + rad, f: id, icon: true });
     }
@@ -769,11 +931,11 @@ export class MapView {
       const cands: [number, number][] = [[px + l.ox * m, py + l.oy * m]];
       if (node && l.ox === 0 && l.oy > 0) {
         const f = this.features.get(l.feature!)!;
-        const rad = f.kind === 'city' ? 8 * m : Number(node.label) * 0.62 * m;
+        const rad = f.kind === 'city' || f.kind === 'capital' ? 8 * m : Number(node.label) * 0.62 * m;
         cands.push([px, py - rad - h - 2], [px + rad + 4 + w / 2, py - h / 2], [px - rad - 4 - w / 2, py - h / 2]);
       }
-      // State names are area labels: they may cross a small icon, and can slide up or down a little.
-      const area = this.features.get(l.feature ?? '')?.kind === 'state';
+      // State and country names are area labels: they may cross a small icon, and can slide up or down a little.
+      const area = ['state', 'country'].includes(this.features.get(l.feature ?? '')?.kind ?? '');
       if (area) cands.push([cands[0][0], cands[0][1] - h * 0.9], [cands[0][0], cands[0][1] + h * 0.9]);
       let chosen: [number, number] | undefined;
       for (const [cx, cy] of cands) {
@@ -833,13 +995,13 @@ export class MapView {
     for (const id of this.lit) {
       const f = this.features.get(id)!;
       if (f.kind === 'river' || f.kind === 'canal' || f.kind === 'road') {
-        for (const l of f.lines!) {
+        for (const l of [...f.lines!, ...(f.farLines ?? [])]) {
           g.poly(l, false).stroke({ width: Math.max(10, 12 / s), color: 0x9fd8ff, alpha: 0.55, cap: 'round', join: 'round' });
           g.poly(l, false).stroke({ width: Math.max(4, 5 / s), color: COLORS.riverLit, cap: 'round', join: 'round' });
         }
       } else if (f.kind === 'mountain') {
         g.poly(f.lines![0], false).stroke({ width: 40, color: COLORS.gold, alpha: 0.35, cap: 'round', join: 'round' });
-      } else if (f.kind === 'state') {
+      } else if (f.kind === 'state' || f.kind === 'country') {
         for (const r of f.rings!) g.poly(r).stroke({ width: Math.max(3, 4 / s), color: COLORS.gold, alpha: 0.9 });
       }
     }
@@ -847,12 +1009,21 @@ export class MapView {
       const f = this.features.get(this.selected);
       if (f?.kind === 'river') {
         const down = downstream(f.id.slice(6)).slice(1);
-        for (const d of down) for (const l of this.features.get('river:' + d)?.lines ?? []) g.poly(l, false).stroke({ width: Math.max(4, 6 / s), color: COLORS.gold, alpha: 0.4, cap: 'round' });
-        for (const l of f.lines!) g.poly(l, false).stroke({ width: Math.max(6, 8 / s), color: COLORS.gold, alpha: 0.8, cap: 'round' });
+        for (const d of down) for (const l of this.riverLines(d)) g.poly(l, false).stroke({ width: Math.max(4, 6 / s), color: COLORS.gold, alpha: 0.4, cap: 'round' });
+        for (const l of this.riverLines(f.id.slice(6))) g.poly(l, false).stroke({ width: Math.max(6, 8 / s), color: COLORS.gold, alpha: 0.8, cap: 'round' });
       }
+      if (f?.kind === 'country') for (const r of f.rings!) g.poly(r).stroke({ width: Math.max(4, 4 / s), color: COLORS.gold, join: 'round' });
       if (f?.kind === 'canal' || f?.kind === 'road') g.poly(f.lines![0], false).stroke({ width: Math.max(6, 8 / s), color: COLORS.gold, alpha: 0.8, cap: 'round' });
       if (f?.kind === 'mountain') g.poly(f.lines![0], false).stroke({ width: 44, color: COLORS.gold, alpha: 0.45, cap: 'round', join: 'round' });
     }
+  }
+
+  private riverLines(id: string) { const f = this.features.get('river:' + id); return f ? [...f.lines!, ...(f.farLines ?? [])] : []; }
+  /** Points that show where a river goes in the end: its own course and everything after it. */
+  courseOf(id: string): [number, number][] {
+    const out: [number, number][] = [];
+    for (const d of downstream(id)) for (const l of this.riverLines(d)) for (let i = 0; i < l.length; i += 8) out.push([l[i], l[i + 1]]);
+    return out;
   }
 
   anchorOf(f: MapFeature): [number, number] {
@@ -904,34 +1075,44 @@ export class MapView {
   hitTest(x: number, y: number): MapFeature | null {
     const s = this.viewport.scale.x;
     const px = (n: number) => n / s; // screen px -> world units
+    const z = this.zoom;
     let best: MapFeature | null = null, bestD = Infinity;
     // Points first (icons sit on top).
     for (const [id, node] of this.pointNodes) {
       if (!node.visible) continue;
       const f = this.features.get(id)!;
       const d = Math.hypot(node.position.x - x, node.position.y - y);
-      const r = px(f.kind === 'city' ? 22 : 24);
+      const r = px(z < FAR_ZOOM ? 16 : f.kind === 'city' ? 22 : 24);
       if (d < r && d < bestD) { best = f; bestD = d; }
     }
     if (best) return best;
     for (const f of this.features.values()) {
       if ((f.kind !== 'river' && f.kind !== 'canal' && f.kind !== 'road') || this.isOff(f.id)) continue;
-      for (const l of f.lines!) { const d = distToPolyline(l, x, y); if (d < px(14) && d < bestD) { best = f; bestD = d; } }
+      if (f.kind === 'river' && !this.riverShown(f.id.slice(6))) continue;
+      for (const l of f.farLines && !this.europeOff ? [...f.lines!, ...f.farLines] : f.lines!) { const d = distToPolyline(l, x, y); if (d < px(z < FAR_ZOOM ? 8 : 14) && d < bestD) { best = f; bestD = d; } }
     }
     if (best) return best;
     for (const f of this.features.values()) {
       if (f.kind !== 'mountain' || this.isOff(f.id)) continue;
       const d = distToPolyline(f.lines![0], x, y);
-      if (d < Math.max(20, px(12)) && d < bestD) { best = f; bestD = d; }
+      if (d < Math.max(20, px(z < FAR_ZOOM ? 7 : 12)) && d < bestD) { best = f; bestD = d; }
     }
     if (best) return best;
     // States: test in reverse draw order so Berlin/Bremen win over the state around them.
     const states = [...MAP.states].reverse();
     for (const s2 of states) {
       const f = this.features.get('state:' + s2.id)!;
-      if (f.rings!.some((r) => pointInRing(r, x, y))) return f;
+      if (f.rings!.some((r) => pointInRing(r, x, y))) return z < FAR_ZOOM && !this.europeOff ? this.features.get('country:de')! : f;
     }
-    return null;
+    if (this.europeOff) return null;
+    for (const s2 of SEAS) if (s2.lake) { const f = this.features.get('sea:' + s2.id)!; if (Math.hypot(f.at![0] - x, f.at![1] - y) < px(24)) return f; }
+    // Smallest first, so San Marino wins over Italy.
+    for (const c of COUNTRIES_BY_SIZE) { const f = this.features.get('country:' + c.id); if (f?.rings!.some((r) => pointInRing(r, x, y))) return f; }
+    for (const rings of this.euRings.values()) if (rings.some((r) => pointInRing(r, x, y))) return null;
+    // Water: the nearest sea.
+    let sea: MapFeature | null = null, seaD = 1800;
+    for (const s2 of SEAS) if (!s2.lake) for (const p of [s2.at, ...(s2.spots ?? [])]) { const [sx, sy] = project(p), d = Math.hypot(sx - x, sy - y); if (d < seaD) { seaD = d; sea = this.features.get('sea:' + s2.id)!; } }
+    return sea;
   }
 
   // ---------- animation ----------
@@ -968,8 +1149,13 @@ export class MapView {
   get scale() { return this.viewport.scale.x; }
 }
 
+const COUNTRIES_BY_SIZE = [...COUNTRIES].sort((a, b) => (EU.countries[a.shape]?.flat(2).length ?? 0) - (EU.countries[b.shape]?.flat(2).length ?? 0));
+
 // ---------- geometry helpers ----------
 
+function countryAt(x: number, y: number, features: Map<string, MapFeature>) {
+  return [GERMANY, ...COUNTRIES].find((c) => features.get('country:' + c.id)?.rings!.some((r) => pointInRing(r, x, y)))?.id;
+}
 function reversePts(l: number[]): number[] {
   const o: number[] = [];
   for (let i = l.length - 2; i >= 0; i -= 2) o.push(l[i], l[i + 1]);

@@ -8,6 +8,7 @@ const LAYERS: { key: LayerKey; icon: string; zh: string; de: string }[] = [
   { key: 'river', icon: '🌊', zh: '河流', de: 'Flüsse' },
   { key: 'canal', icon: '🚢', zh: '运河', de: 'Kanäle' },
   { key: 'road', icon: '🛣️', zh: '高速公路', de: 'Autobahnen' },
+  { key: 'europe', icon: '🌍', zh: '邻国', de: 'Nachbarländer' },
   { key: 'mountain', icon: '⛰️', zh: '山脉', de: 'Berge' },
   { key: 'poi', icon: '📍', zh: '景点', de: 'Orte' },
   { key: 'animal', icon: '🦊', zh: '动物', de: 'Tiere' },
@@ -48,6 +49,7 @@ export async function mountLayers(map: MapView, lang: () => 'zh' | 'de') {
     map.setHiddenLayers(h);
     paint();
     remember();
+    if (k === 'europe' && on) map.showEurope();   // fly out, so the child sees what appeared
     void speak(lang() === 'zh' ? `${l.zh}，${on ? '出来啦' : '藏起来了'}` : `${l.de} ${on ? 'an' : 'aus'}`, lang(), 2);
   });
   paint();
