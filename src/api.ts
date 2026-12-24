@@ -15,23 +15,18 @@ export async function api(path: string, init: RequestInit = {}): Promise<Respons
   if (token) headers.set('Authorization', `Bearer ${token}`);
   const res = await fetch(`/api${path}`, { ...init, headers });
   if (res.ok) return res;
-  if (res.status === 401 && token && (await getToken()) === token) await kvSet(TOKEN, null);
   const body = await res.json().catch(() => null) as { error?: string } | null;
+  // Only our server's own "no" clears the token, not some hotel Wi-Fi page.
+  if (res.status === 401 && body?.error === 'login_required' && token && (await getToken()) === token) await kvSet(TOKEN, null);
   throw new ApiError(res.status, body?.error ?? 'error');
-}
-
-/** Is there a server behind this page? (Not on GitHub Pages, not offline.) */
-export async function serverThere(): Promise<boolean> {
-  try {
-    const res = await fetch('/api/health', { cache: 'no-store', signal: AbortSignal.timeout(4000) });
-    return res.ok && (await res.json()).ok === true;
-  } catch { return false; }
 }
 
 export async function login(password: string) {
   const res = await fetch('/api/login', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }), signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => ({}))).error ?? 'error');
-  await kvSet(TOKEN, (await res.json()).token);
+  const { token } = await res.json() as { token?: string };
+  if (!token) throw new ApiError(res.status, 'error');
+  await kvSet(TOKEN, token);
 }

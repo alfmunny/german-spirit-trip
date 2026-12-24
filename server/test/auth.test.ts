@@ -2,8 +2,9 @@ import Database from 'better-sqlite3';
 import { mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import { buildApp } from '../src/app.js';
+import { network } from '../src/auth.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { backup } from '../src/backup.js';
 import { openDb, type DB } from '../src/db.js';
@@ -51,9 +52,52 @@ test('a missing or short password never lets anyone in', async () => {
   expect((await a.inject({ method: 'POST', url: '/api/login', payload: { password: '' } })).statusCode).toBe(503);
 });
 
-test('serves the web app, but unknown API paths stay 404', async () => {
+test('every API route except login and health answers 401 without a valid token', async () => {
+  const src = new URL('../src/', import.meta.url);
+  const routes = readdirSync(src).flatMap((f) => [...readFileSync(new URL(f, src), 'utf8').matchAll(/app\.(get|post|put|patch|delete)(?:<[^(]*>)?\(\s*['"`](\/api\/[^'"`]*)/g)]
+    .map((m) => ({ method: m[1].toUpperCase() as 'GET', url: m[2].replace(/:\w+/g, 'x') })));
+  const all = readdirSync(src).map((f) => readFileSync(new URL(f, src), 'utf8').match(/['"`]\/api\/[^'"`]*['"`]\s*,\s*(\{|async)/g)?.length ?? 0).reduce((a, b) => a + b, 0);
+  expect(routes.length).toBe(all);   // the search above missed no route
+  expect(routes.map((r) => r.url)).toEqual(expect.arrayContaining(['/api/photos', '/api/ask', '/api/diary', '/api/export']));
+  for (const { method, url } of routes.filter((r) => !['/api/login', '/api/health'].includes(r.url)))
+    for (const headers of [{}, { authorization: 'Bearer nope' }])
+      expect([method, url, (await app.inject({ method, url, headers })).statusCode]).toEqual([method, url, 401]);
+});
+
+test('guessing from many connections is stopped too; a device with a token keeps working', async () => {
+  const from = (ip: string, password: string) => app.inject({ method: 'POST', url: '/api/login', headers: { 'fly-client-ip': ip }, payload: { password } });
+  const { token } = (await from('9.9.9.9', 'besi-fliegt')).json();
+  for (let i = 0; i < 8; i++) expect((await from(`2001:db8:1:2::${i + 1}`, 'wrong-one')).statusCode).toBe(401);
+  expect((await from('2001:db8:1:2:ffff::9', 'besi-fliegt')).statusCode).toBe(429);   // same /64
+  expect((await from('2001:db8:1:3::1', 'besi-fliegt')).statusCode).toBe(200);
+  for (let i = 0; i < 52; i++) expect((await from(`10.0.0.${i}`, 'wrong-one')).statusCode).toBe(401);
+  expect((await from('10.0.1.1', 'besi-fliegt')).statusCode).toBe(429);
+  expect((await app.inject({ url: '/api/session', headers: { authorization: `Bearer ${token}` } })).statusCode).toBe(200);
+});
+
+test('the pause after wrong guesses ends after 10 minutes', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    for (let i = 0; i < 8; i++) await login('wrong-one');
+    expect((await login('besi-fliegt')).statusCode).toBe(429);
+    vi.setSystemTime(Date.now() + 10 * 60_000 + 1);
+    expect((await login('besi-fliegt')).statusCode).toBe(200);
+  } finally { vi.useRealTimers(); }
+});
+
+test('IPv6 addresses are counted per /64', () => {
+  expect(network('2001:db8::1')).toBe('2001:db8:0:0::/64');
+  expect(network('2001:0db8:0:0:1:2:3:4')).toBe('2001:db8:0:0::/64');
+  expect(network('::1')).toBe('0:0:0:0::/64');
+  expect(network('::ffff:1.2.3.4')).toBe('::ffff:1.2.3.4');
+  expect(network('1.2.3.4')).toBe('1.2.3.4');
+});
+
+test('serves the web app; unknown API paths are 401 without a token and 404 with one', async () => {
   expect((await app.inject('/anything')).body).toContain('trip');
-  expect((await app.inject('/api/nothing')).statusCode).toBe(404);
+  for (const url of ['/api/nothing', '/%61pi/nothing', '/api', '/API/photos/x/thumb']) expect([url, (await app.inject(url)).statusCode]).toEqual([url, 401]);
+  const { token } = (await login('besi-fliegt')).json();
+  expect((await app.inject({ url: '/api/nothing', headers: { authorization: `Bearer ${token}` } })).statusCode).toBe(404);
 });
 
 test('a changed schema copies the database first and keeps the rows', async () => {

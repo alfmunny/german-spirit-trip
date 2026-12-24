@@ -26,7 +26,7 @@ import type { Animal } from './content/animals';
 import { ANIMAL_SVG } from './ui/animalFigures';
 import './ui/animals.css';
 import { openGames } from './games/hub';
-import { ensureLogin } from './ui/login';
+import { ensureLogin, recheckLogin } from './ui/login';
 import { initAsk, renderAskBlock } from './ui/ask';
 import { startUploads } from './sync/upload';
 import { initDiary } from './ui/diary';
@@ -44,6 +44,7 @@ const KIND_LABEL: Record<string, [string, string]> = {
 const KIND_ICON: Record<string, string> = { state: '🗺️', river: '🌊', canal: '🚢', road: '🛣️', mountain: '⛰️', peak: '🏔️', city: '🏙️', poi: '📍', confluence: '💧', animal: '🐾' };
 
 async function boot() {
+  await ensureLogin();   // nothing of the app starts before this device has a token
   const app = new Application();
   await app.init({
     resizeTo: window, background: 0xbfe0ec, antialias: true,
@@ -184,7 +185,7 @@ async function boot() {
   $('btn-history').onclick = () => window.dispatchEvent(new Event('besi:history'));
   initAsk({ lang: () => lang, map, canvas: app.canvas, kindName: (k) => KIND_LABEL[k]?.[0] ?? '' });
   initDiary({ map, lang: () => lang });
-  await ensureLogin();
+  void recheckLogin();
   startUploads();
   if (!(await introSeen())) playIntro();
   $('sub-prev').onclick = () => player.jump(player.cueIndex - 1);

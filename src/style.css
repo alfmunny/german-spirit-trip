@@ -327,7 +327,7 @@ label.btn { display: inline-flex; align-items: center; cursor: pointer; }
 .waiting { color: #b7791f; }
 
 /* ---- family password ---- */
-.login-layer { z-index: 70; }
+.login-layer { z-index: 70; background: #bfe0ec; }
 .login { background: var(--paper); border-radius: 26px; box-shadow: var(--shadow); padding: 24px; width: min(460px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 10px; text-align: center; }
 .login-pic { font-size: 56px; }
 .login b { font-size: 21px; }
