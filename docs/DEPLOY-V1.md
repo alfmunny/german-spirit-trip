@@ -4,7 +4,7 @@
 
 > 这份是 `ARCHITECTURE.md` 和 `BUILD-PLAN.md` 的“今晚精简版”。和它们不一样的地方以这里为准：
 > 网页和 API 放在**同一个网址**（Fly.io），不再分 GitHub Pages + API 两个地方。
-> **声音（12/24 改）**：第一版就要好听的声音，分两种：固定的内容提前生成好（第 7 节），AI 的回答由服务器实时生成。只多一个 ElevenLabs 的 key。
+> **声音（12/24 晚再改）**：第一版**只用设备自带的声音**（下载 Premium / Enhanced 的女声，家长页可以选），为了快速迭代。ElevenLabs（S3b 和第 7 节）是**以后可选**的，现在不做，也不需要它的 key。
 
 ---
 
@@ -74,7 +74,7 @@ Fly.io 上的一台小机器（法兰克福 fra）
 >
 > 回答一边流式显示，一边用 iPad 自带声音读出来（按句子切开读）。删掉卡片上原来的“写下一个问题”打字框；打字只给家长（小的 ⌨️）。
 
-### S3b · AI 回答用好听的声音念（约 30 分钟）
+### S3b · （以后可选，第一版跳过）AI 回答用 ElevenLabs 念
 
 > `POST /api/tts {text, lang}`：用环境变量 `ELEVENLABS_API_KEY` 调 ElevenLabs（模型 `eleven_flash_v2_5`，`output_format=mp3_44100_64`，声音用 `public/audio/manifest.json` 里选好的那个），把 MP3 流式返回，同时按 `sha256(lang|text)` 缓存在 `/data/tts/`。只给登录的设备用，每天字数上限 `DAILY_TTS_CHARS`（建议 4000），超过就返回 429。前端 `src/story/speech.ts` 的顺序是：预先生成的音频 → `/api/tts`（只用于 AI 回答）→ iPad 自带声音。注意 `speak()` 已经保证同一时间只有一个声音：新的开始时旧的会立刻停，并返回 `false`。
 
@@ -96,7 +96,8 @@ Fly.io 上的一台小机器（法兰克福 fra）
    ```bash
    fly launch --no-deploy --region fra          # 选一个 app 名字，它就是网址 <名字>.fly.dev
    fly volumes create data --region fra --size 1
-   fly secrets set ANTHROPIC_API_KEY=...  ELEVENLABS_API_KEY=...  FAMILY_PASSWORD=...  DAILY_AI_BUDGET_USD=2  DAILY_TTS_CHARS=4000
+   fly secrets set ANTHROPIC_API_KEY=...  FAMILY_PASSWORD=...  DAILY_AI_BUDGET_USD=2
+   # 以后做 S3b 时再加：ELEVENLABS_API_KEY=...  DAILY_TTS_CHARS=4000
    fly deploy
    ```
    以后每次改完：`fly deploy`。看日志：`fly logs`。
@@ -117,7 +118,9 @@ Fly.io 上的一台小机器（法兰克福 fra）
 - **主屏幕 App 里能不能直接说话识别**：iPad 的 Safari 支持 `webkitSpeechRecognition`，但有报告说在“添加到主屏幕”的 App 模式下会报错或不可用（见 [Apple 开发者论坛](https://developer.apple.com/forums/thread/748048)、[WebKit bug 225298](https://bugs.webkit.org/show_bug.cgi?id=225298)、[What PWA Can Do Today](https://whatpwacando.today/speech-recognition)），而且要开着 Siri。S3 的做法是两种都支持：能用就直接说，不能用就自动换成键盘听写，孩子都只要按 🎤 说话。部署后第一件事：在主屏幕 App 里试一次，再在 Safari 里试一次。
 - **念的声音**：下载了高级声音后，在 App 里点“朗读”听一下中文和德文。
 
-## 7. 好听的声音：提前生成（你在终端里跑）
+## 7. （以后可选）好听的声音：提前生成
+
+> 第一版不做。代码已经准备好：没有音频文件时 App 自动用设备的声音，所以这一节什么时候做都行。
 
 固定的内容（开篇、飞越德国、章节旁白、地点卡片、童话传说、人物、线索）一句生成一个 MP3，文件名是“语言 + 句子”的哈希。改了一句话，只会重新生成那一句。App 先放音频，没有就用 iPad 自带声音，所以**生成一部分也能用**。
 
@@ -163,4 +166,4 @@ Fly.io 上的一台小机器（法兰克福 fra）
 
 - Fly.io：一台小机器 + 1 GB 卷，每月几美元（以价格页为准）。
 - Claude：按用量，有每天上限。按每天 2 美元上限，最多约 60 美元一个月；实际一般远少于这个。
-- ElevenLabs：Starter 一个月（第一个月 1 美元，之后 6 美元；全部德文也要就选 Creator，第一个月 11 美元），旅行完可以取消；已经生成的音频文件留着继续用。
+- ElevenLabs（以后可选，第一版不需要）：Starter 一个月（第一个月 1 美元，之后 6 美元；全部德文也要就选 Creator，第一个月 11 美元），旅行完可以取消；已经生成的音频文件留着继续用。

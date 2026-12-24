@@ -6,6 +6,15 @@ Family road-trip game for kids (6 and 2) on iPad: an illustrated, clickable Germ
 - Build order and per-milestone prompts: [docs/BUILD-PLAN.md](docs/BUILD-PLAN.md)
 - **Start here tonight:** [docs/DEPLOY-V1.md](docs/DEPLOY-V1.md) — one Fly.io app serves web + API + SQLite; AI questions first
 
+## Parallel work (12/24, until merged)
+
+Two sessions work at the same time. Stay in your lane so nobody overwrites the other:
+
+- **Terminal (Claude Code on the Mac):** server and ask-AI, `docs/DEPLOY-V1.md` S1–S5. Work on your **own branch made from `claude/project-thread-chxzxz`**. Owns `server/`, `fly.toml`, `Dockerfile`, the ask panel (`src/ui/ask*`), `src/db/`, `src/sync/`, `src/api*`. Skip S3b and section 7 (no generated voices in v1). Do not edit story content.
+- **Project thread (Claude on the web):** story and character content only, pushed in small commits to `claude/project-thread-chxzxz`. Owns `src/content/tales.ts`, `legends.ts`, `works.ts`, `lives.ts`, `characters.ts`, and the story player `src/ui/talePlayer.ts`.
+- Shared files (`src/main.ts`, `src/style.css`, `src/ui/extras.ts`): keep edits small; merge `claude/project-thread-chxzxz` into your branch often (`git fetch origin claude/project-thread-chxzxz && git merge FETCH_HEAD`).
+- Voice in v1 = the device's own voices (female Premium/Enhanced preferred, picker on the parent page). No ElevenLabs key needed.
+
 ## Guiding principle
 
 **"哪里不懂点哪里" — tap anything you don't understand and ask the AI.** The kids can't read yet. Every label, icon, subtitle word, quiz question and choice must be tappable and open the "问问小扫" ask panel (pronounce / what is it / history / meaning / ask by voice). Answers are read aloud and saved as notes automatically. Never build a screen that only works if you can read.
