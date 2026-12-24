@@ -13,9 +13,10 @@ import { allQA } from '../db/qa';
 import type { MapView } from '../map/MapView';
 import { project } from '../map/projection';
 import * as store from '../store';
-import { speak, stopSpeaking } from '../story/speech';
+import { preferredVoice, speak, stopSpeaking, voicesFor } from '../story/speech';
 import { serverId, uploadAll } from '../sync/upload';
-import { parentOk } from './extras';
+import { forBook } from './collection';
+import { pagesFromClues, parentOk } from './extras';
 import { ensureLogin } from './login';
 import { getCustom, getNotes } from './momentPanel';
 
@@ -74,7 +75,9 @@ async function bookExtras(map: MapView) {
   const custom = await getCustom();
   for (const d of new Set([...TRIP.map((t) => t.date), ...Object.keys(custom)])) for (const mo of [...momentsFor(d), ...(custom[d] ?? [])]) names[`moment:${d}:${mo.id}`] = mo.label.zh;
   const stop = (id: string) => { const c = at(id); return c && { x: Math.round(c.p[0]), y: Math.round(c.p[1]), name: c.n }; };
-  return { outline: outline(), names, days: Object.fromEntries(TRIP.map((t) => [t.date, { title_zh: t.title.zh, title_de: t.title.de, from: stop(t.from), to: stop(t.to) }])) };
+  const pages = async () => [...new Set([...((await store.kvGet<number[]>('pages')) ?? []), ...(await pagesFromClues())])];
+  const voice = (k: Lang) => preferredVoice(k) || voicesFor(k)[0]?.voiceURI;
+  return { outline: outline(), names, collection: await forBook(pages), voices: { zh: voice('zh'), de: voice('de') }, days: Object.fromEntries(TRIP.map((t) => [t.date, { title_zh: t.title.zh, title_de: t.title.de, from: stop(t.from), to: stop(t.to) }])) };
 }
 
 /** Outline of Germany with the day's way on it. */
@@ -191,7 +194,7 @@ async function openDiary(o: { map: MapView; lang: () => Lang }, date: string) {
       const view = document.createElement('div');
       view.className = 'book-layer';
       view.innerHTML = `<iframe title="旅行本" src="${esc(book)}"></iframe><button class="card-close" aria-label="关闭">✕</button>`;
-      view.querySelector('button')!.onclick = () => view.remove();
+      view.querySelector('button')!.onclick = () => { view.remove(); stopSpeaking(); };
       document.body.appendChild(view);
     } catch (err) { await fail(err); }
     show.disabled = false;

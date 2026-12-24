@@ -80,6 +80,17 @@ const TROPHIES: Trophy[] = [
   { id: 't:friend10', icon: '🎉', tier: 'silver', name: T('朋友遍天下', 'Überall Freunde'), how: T('完成 10 个和朋友的任务', 'Zehn Freunde-Aufgaben'), ok: (s) => s.moments >= 10 },
 ];
 
+/** What the travel book shows of the collection: pages, crests, and trophies already won. */
+export async function forBook(pagesNow: () => Promise<number[]>) {
+  const s = await stats(pagesNow);
+  const crests = await store.getCrests();
+  return {
+    pages: [1, 2, 3, 4, 5].map((p) => ({ icon: PAGE_ICON[p], ...PAGES[p], got: s.pages.includes(p) })),
+    crests: STATES.map((x) => ({ zh: x.name.zh, colors: x.crest.colors, symbol: x.crest.symbol, lit: !!crests[x.id]?.litAt })),
+    trophies: TROPHIES.filter((t) => t.ok(s)).map((t) => ({ icon: t.icon, ...t.name })),
+  };
+}
+
 /** Show a cheer for trophies that are new since the last look. */
 export async function announceTrophies(pagesNow?: () => Promise<number[]>) {
   const s = await stats(pagesNow);

@@ -80,6 +80,14 @@ test('the presentation opens with its link only, and serves only known files', a
   expect((await app.inject(`${book}photos/..%2Fapp.db`)).statusCode).toBe(404);
   expect((await app.inject(`/api/book/nope/photos/${id}.jpg`)).statusCode).toBe(401);
   expect((await app.inject('/api/book/nope/')).statusCode).toBe(401);
+  const collection = { pages: [{ icon: '💡', zh: '发明<之页', de: 'Seite', got: true }], crests: [{ zh: '巴伐利亚', colors: ['#ffffff', '#2f7fd1'], symbol: '🔷', lit: true }], trophies: [{ icon: '🎧', zh: '第一个故事', de: 'Erste' }] };
+  const full = await app.inject({ method: 'POST', url: '/api/export/link', headers, payload: { collection, voices: { zh: '</script><b>' } } });
+  const page2 = (await app.inject(full.json().book)).body;
+  expect(page2).toContain('发明&lt;之页');
+  expect(page2).toContain('找回了1页魔法书，点亮了1枚州徽');
+  expect(page2).not.toContain('</script><b>');
+  collection.crests[0].colors[0] = 'red;}';
+  expect((await app.inject({ method: 'POST', url: '/api/export/link', headers, payload: { collection } })).statusCode).toBe(400);
   const bad = await app.inject({ method: 'POST', url: '/api/export/link', headers, payload: { outline: '"><script>' } });
   expect(bad.statusCode).toBe(400);
 });
