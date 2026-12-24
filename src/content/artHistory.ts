@@ -85,7 +85,7 @@ export const ART_PEOPLE: Record<string, { name: Bi; who: Bi }> = {
   kandinsky: { name: T('康定斯基', 'Wassily Kandinsky'), who: T('他听见音乐，就会看见颜色。他从俄国来到慕尼黑学画画。', 'Wenn er Musik hörte, sah er Farben. Er kam aus Russland nach München, um malen zu lernen.') },
   muenter: { name: T('蒙特', 'Münter'), who: T('她在穆尔瑙画蓝色的山和彩色的房子。后来，她把朋友们的画藏在自己家里，救了它们。', 'Sie malte in Murnau blaue Berge und bunte Häuser. Später versteckte sie die Bilder ihrer Freunde in ihrem Haus und rettete sie.') },
   mann: { name: T('托马斯·曼', 'Thomas Mann'), who: T('他在吕贝克的海边长大，写了一家人的大故事《布登勃洛克一家》，得了诺贝尔奖。', 'Er wuchs in Lübeck auf und schrieb den Familienroman „Buddenbrooks“. Dafür bekam er den Nobelpreis.') },
-  kafka: { name: T('卡夫卡', 'Franz Kafka'), who: T('他白天上班，晚上写奇怪的故事，全都是用德语写的。', 'Tagsüber arbeitete er im Büro, nachts schrieb er seltsame Geschichten, alle auf Deutsch.') },
+  kafka: { name: T('卡夫卡', 'Franz Kafka'), who: T('他白天上班，下班以后写奇怪的故事，全都是用德语写的。', 'Tagsüber arbeitete er im Büro, danach schrieb er seltsame Geschichten, alle auf Deutsch.') },
   kaestner: { name: T('凯斯特纳', 'Erich Kästner'), who: T('他来自德累斯顿，写了《埃米尔擒贼记》和《两个小洛特》。', 'Er kam aus Dresden und schrieb „Emil und die Detektive“ und „Das doppelte Lottchen“.') },
   brecht: { name: T('布莱希特', 'Bertolt Brecht'), who: T('他来自奥格斯堡，写戏，也写诗。他喜欢让演员在戏里突然唱起歌来。', 'Er kam aus Augsburg, schrieb Stücke und Gedichte. In seinen Stücken fangen die Leute plötzlich an zu singen.') },
   beuys: { name: T('博伊斯', 'Joseph Beuys'), who: T('他总是戴着一顶毡帽。他说：每个人都是艺术家！', 'Er trug immer einen Filzhut. Er sagte: Jeder Mensch ist ein Künstler!') },
@@ -177,7 +177,7 @@ export const ART_STEPS: HistoryStep[] = [
     text: T('美因河边盖了一座大宫殿。画家提埃坡罗从威尼斯赶来，在楼梯上面画了一片超级大的天空。', 'Am Main entstand ein großes Schloss. Der Maler Tiepolo kam aus Venedig und malte über die Treppe einen riesigen Himmel.') },
 
   // ---------- classic
-  { ch: 3, year: Y(1770), cam: [5.6, 47.4, 12.4, 51.6], rivers: ['rhein'], towns: ['strassburg'], actors: [{ id: 'goethe', path: ['strassburg'], delay: 0.4 }],
+  { ch: 3, year: Y('1770–1771'), cam: [5.6, 47.4, 12.4, 51.6], rivers: ['rhein'], towns: ['strassburg'], actors: [{ id: 'goethe', path: ['strassburg'], delay: 0.4 }],
     fx: [{ kind: 'emoji', e: '👵', at: [6.6, 48.9], delay: 1.6 }, { kind: 'emoji', e: '🎶', at: [6.9, 49.3], delay: 2.2 }, { kind: 'emoji', e: '🌹', at: [8.7, 48.7], delay: 3.2 }],
     lights: [lamp('word', 'strassburg', '歌德收集民歌', 'Goethe sammelt Volkslieder', 2.6)],
     text: T('歌德在斯特拉斯堡上大学。朋友赫尔德对他说：去听听老奶奶们唱的歌！歌德就去村子里，把歌记了下来。', 'Goethe studierte in Straßburg. Sein Freund Herder sagte: Hör zu, was die alten Leute singen! Da ging Goethe in die Dörfer und schrieb die Lieder auf.') },
