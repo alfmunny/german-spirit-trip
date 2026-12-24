@@ -9,7 +9,7 @@ declare module 'fastify' { interface FastifyRequest { deviceId: string } }
 
 const sha = (s: string) => createHash('sha256').update(s).digest();
 export const MIN_PASSWORD = 8;
-const PUBLIC = new Set(['/api/login', '/api/health']);
+const PUBLIC = new Set(['/api/login', '/api/health', '/api/export']);   // export checks its own short-lived ticket
 const Login = z.object({ password: z.string().min(1).max(200), device: z.string().max(60).optional() });
 
 // Fly sets this header itself, so a client cannot fake it there.

@@ -22,6 +22,7 @@ import { playIntro, introSeen } from './ui/intro';
 import { ensureLogin } from './ui/login';
 import { initAsk, renderAskBlock } from './ui/ask';
 import { startUploads } from './sync/upload';
+import { initDiary } from './ui/diary';
 
 type Lang = 'zh' | 'de';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -151,6 +152,7 @@ async function boot() {
   $('btn-intro').onclick = () => playIntro();
   $('btn-tour').onclick = () => { if (player.isPlaying) player.pause(); closeCard(); map.stopLeaf(); playTour(map, TOURS[0]); };
   initAsk({ lang: () => lang, map, canvas: app.canvas, kindName: (k) => KIND_LABEL[k]?.[0] ?? '' });
+  initDiary({ map, lang: () => lang });
   await ensureLogin();
   startUploads();
   if (!(await introSeen())) playIntro();

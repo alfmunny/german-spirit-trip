@@ -9,6 +9,7 @@ import { Budget } from './ai.js';
 import { registerAsk } from './ask.js';
 import { registerAuth } from './auth.js';
 import { registerBackup } from './backup.js';
+import { registerDiary } from './diary.js';
 import { registerPhotos } from './photos.js';
 
 export interface AppOptions { db: DB; dataDir: string; password: string; webDir?: string; logger?: boolean; claude: Anthropic; dailyUsd: number }
@@ -16,7 +17,9 @@ export interface AppOptions { db: DB; dataDir: string; password: string; webDir?
 export async function buildApp(o: AppOptions) {
   const app = Fastify({ logger: o.logger ?? false });
   registerAuth(app, o.db, o.password);
-  registerAsk(app, o.db, o.claude, new Budget(o.db, o.dailyUsd));
+  const budget = new Budget(o.db, o.dailyUsd);
+  registerAsk(app, o.db, o.claude, budget);
+  registerDiary(app, o.db, o.dataDir, o.claude, budget);
   registerBackup(app, o.db, o.dataDir);
   await registerPhotos(app, o.db, o.dataDir);
 

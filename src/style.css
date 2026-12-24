@@ -436,3 +436,16 @@ label.btn { display: inline-flex; align-items: center; cursor: pointer; }
 .trophy-pop .tp-ico { font-size: 36px; }
 .trophy-pop small { display: block; opacity: 0.7; }
 @media (max-width: 600px) { .col-sum, .col-pages { grid-template-columns: repeat(3, 1fr); } }
+
+/* ---- diary ---- */
+.di p { margin: 0; font-size: 21px; line-height: 1.7; } .di p.de { font-size: 17px; opacity: .72; } .di h2 { margin: 0; }
+.di-nav { display: flex; align-items: center; gap: 14px; padding-right: 56px; } .di-nav b { font-size: 24px; } .di-nav .btn { min-width: 56px; font-size: 26px; } .di-nav .btn:disabled { opacity: .3; }
+.di-top { display: flex; gap: 16px; align-items: center; }
+.di-map { width: 130px; flex: none; } .di-map path { fill: #dcebcf; stroke: #8fb37a; stroke-width: 14; } .di-map line { stroke: var(--red); stroke-width: 34; stroke-dasharray: 60 45; } .di-map circle { fill: var(--red); } .di-map text { font-size: 190px; font-weight: 700; text-anchor: middle; fill: var(--ink); }
+.di-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; } .di-pics img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 14px; }
+.di-write { min-height: 60px; font-size: 19px; } .di-write:disabled { opacity: .5; }
+.di-msg:empty { display: none; } .di-msg { font-size: 18px; }
+.di details { font-size: 15px; } .di summary { min-height: 48px; line-height: 48px; } .di label { display: flex; align-items: center; gap: 8px; min-height: 48px; } .di label input { width: 24px; height: 24px; }
+.di-link { margin-top: 10px; } .di-link .btn { display: inline-flex; align-items: center; color: #fff; text-decoration: none; }
+/* The parent code and password must open above the diary. */
+.pin-layer { z-index: 68; }
