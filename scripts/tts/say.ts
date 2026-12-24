@@ -42,19 +42,19 @@ async function main() {
   if (process.platform !== 'darwin') throw new Error('This script needs macOS (`say` and `afconvert`).');
   const voice = { zh: opt('zh') ?? 'Yue (Premium)', de: opt('de') ?? 'Anna (Premium)' };
   const installed = (await run('say', ['-v', '?'])).stdout;
-  for (const [l, v] of Object.entries(voice)) if (!installed.includes(v)) throw new Error(`Voice "${v}" (${l}) is not installed. Run: say -v '?' | grep -Ei 'zh_CN|de_DE'`);
+  const langs = (opt('langs')?.split(',') ?? ['zh', 'de']) as ('zh' | 'de')[];
+  for (const l of langs) if (!installed.includes(voice[l])) throw new Error(`Voice "${voice[l]}" (${l}) is not installed. Run: say -v '?' | grep -Ei 'zh_CN|de_DE'`);
   const all = collect();
   await mkdir(OUT, { recursive: true });
 
   if (flag('sample')) {
     const picks: Line[] = [all.find((l) => l.group === 'intro' && l.lang === 'zh')!, all.filter((l) => l.group === 'tales' && l.lang === 'zh')[3], all.find((l) => l.group === 'intro' && l.lang === 'de')!];
-    for (const [i, l] of picks.entries()) await record(l.text, voice[l.lang], join(OUT, `sample-${i}.m4a`), opt('rate'));
+    for (const [i, l] of picks.entries()) if (langs.includes(l.lang)) await record(l.text, voice[l.lang], join(OUT, `sample-${i}.m4a`), opt('rate'));
     console.log('Listen: open public/audio/sample-0.m4a sample-1.m4a sample-2.m4a');
     return;
   }
 
   const groups = opt('groups')?.split(',') ?? [...GROUPS];
-  const langs = (opt('langs')?.split(',') ?? ['zh', 'de']) as ('zh' | 'de')[];
   const mPath = join(OUT, 'manifest.json');
   const m: Manifest = existsSync(mPath) ? JSON.parse(await readFile(mPath, 'utf8')) : { model: 'macos-say', voices: {}, files: {} };
   const tag = (l: 'zh' | 'de') => `say:${voice[l]}${opt('rate') ? '@' + opt('rate') : ''}`;
