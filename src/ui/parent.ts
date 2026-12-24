@@ -110,7 +110,12 @@ async function render(ctx: ParentCtx) {
   up.onclick = async () => { up.textContent = '☁️ 正在传……'; await uploadAll().catch(() => {}); await showUp(); };
   void showUp();
   const dl = m.querySelector<HTMLButtonElement>('[data-dl]');
-  if (dl) dl.onclick = () => downloadAllClips((d, t) => { dl.textContent = d < t ? `⬇️ ${d} / ${t}` : '✅ 都下载好了'; });
+  if (dl) dl.onclick = async () => {
+    dl.disabled = true;
+    const missing = await downloadAllClips((d, t) => { dl.textContent = `⬇️ ${d} / ${t}`; }).catch(() => -1);
+    dl.disabled = false;
+    dl.textContent = missing === 0 ? '✅ 都下载好了' : `⚠️ ${missing > 0 ? `还差 ${missing} 个，` : ''}连上网再点一次`;
+  };
   m.querySelectorAll<HTMLButtonElement>('[data-day]').forEach((b) => b.onclick = async () => {
     const snap = (await store.getDaySnaps())[b.dataset.day!];
     if (!snap) return;

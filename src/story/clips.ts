@@ -22,15 +22,20 @@ export function clipUrl(lang: Lang, text: string): string | null {
 }
 export const clipCount = () => Object.keys(manifest ?? {}).length;
 
-/** Parent setting: fetch every clip once so the whole app speaks offline. */
-export async function downloadAllClips(onProgress: (done: number, total: number) => void) {
+/** Parent setting: fetch every clip once so the whole app speaks offline. Returns how many are
+ *  still missing (bad network); a second tap fetches only those. */
+export async function downloadAllClips(onProgress: (done: number, total: number) => void): Promise<number> {
   await loadClips();
   const files = [...new Set(Object.values(manifest ?? {}))];
   const cache = await caches.open('narration');
-  let done = 0;
-  for (const f of files) {
-    const url = `${base}audio/${f}`;
-    if (!(await cache.match(url))) { try { await cache.add(url); } catch { /* retry next time */ } }
-    onProgress(++done, files.length);
-  }
+  const have = new Set((await cache.keys()).map((r) => new URL(r.url).pathname));
+  const todo = files.filter((f) => !have.has(new URL(`${base}audio/${f}`, location.href).pathname));
+  let done = files.length - todo.length, next = 0, missing = 0;
+  onProgress(done, files.length);
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    while (next < todo.length) {
+      try { await cache.add(`${base}audio/${todo[next++]}`); onProgress(++done, files.length); } catch { missing++; }
+    }
+  }));
+  return missing;
 }

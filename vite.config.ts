@@ -16,7 +16,12 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         // Narration clips: cached the first time they play, or all at once from the parent page.
-        runtimeCaching: [{ urlPattern: /\/audio\/.*\.mp3$/, handler: 'CacheFirst', options: { cacheName: 'narration', expiration: { maxEntries: 5000 } } }],
+        // Safari asks for audio in pieces (Range), so stored clips must be cut to order. The list of
+        // clips is stored too: without it the app would not know offline that it has them.
+        runtimeCaching: [
+          { urlPattern: /\/audio\/manifest\.json$/, handler: 'NetworkFirst', options: { cacheName: 'narration-list', networkTimeoutSeconds: 4 } },
+          { urlPattern: /\/audio\/.*\.(mp3|m4a)$/, handler: 'CacheFirst', options: { cacheName: 'narration', rangeRequests: true, cacheableResponse: { statuses: [200] } } },
+        ],
       },
       manifest: {
         name: '德国精神之旅 · Reise durch Deutschland',
