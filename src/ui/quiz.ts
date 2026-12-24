@@ -66,6 +66,7 @@ export async function openQuiz(chapter: number, lang: 'zh' | 'de' = 'zh', onDone
       <button class="card-close" aria-label="关闭">✕</button>
       <div class="quiz-head">🎯 ${chapter <= 5 ? `第${chapter}章` : '尾声'} · ${esc(PAGES[chapter]?.zh ?? '')}</div>
       <div class="quiz-dots">${qs.map((_, k) => `<span class="${k < i ? 'done' : k === i ? 'now' : ''}"></span>`).join('')}</div>
+      ${q.paper ? '<div class="quiz-paper">🗺️ 打开我们的大地图，在地图上找答案！</div>' : ''}
       <button class="quiz-question" data-say>
         <span class="qq-main">${esc(q.q[lang])}</span>
         <span class="qq-alt">${esc(q.q[other()])}</span>

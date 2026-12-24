@@ -13,6 +13,7 @@ import { openCharacters, openPlan, pagesFromClues } from './ui/extras';
 import { TALES, talesFor } from './content/tales';
 import { openTale } from './ui/talePlayer';
 import { openCollection, announceTrophies } from './ui/collection';
+import { paperMapLeg, paperMapSticker } from './ui/paperMap';
 import { RIVER_FLOW, downstream, seaOf } from './content/rivers';
 import { TOURS } from './content/tours';
 import { playTour, activeTour } from './ui/tourPlayer';
@@ -116,6 +117,7 @@ async function boot() {
     if (player.cueIndex < 0 && !replaying) {
       const [fz, tz] = leg.title.zh.split('：')[1].split('→').map((x) => x.trim());
       if (!(await confirmDepart(fz, tz, leg.title.de.split('→')[1].trim()))) return;
+      await paperMapLeg(leg.id, fz, tz);
     }
     finished = false;
     player.play();
@@ -325,7 +327,7 @@ async function boot() {
           renderCrestCount();
           map.highlight('state:' + s.id);
           toast(`✨ ${s.name.zh}的州徽点亮了！`);
-          setTimeout(() => void announceTrophies(allPages), 2800);
+          setTimeout(() => void paperMapSticker(s.name.zh, s.name.de).then(() => announceTrophies(allPages)), 2800);
           setTimeout(refresh, 900);
         } else {
           b.classList.add('wrong');

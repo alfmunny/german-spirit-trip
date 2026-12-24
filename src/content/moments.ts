@@ -12,7 +12,7 @@ export interface Moment {
   icon: string;
   label: Bi;            // short, read aloud
   photo?: boolean;      // opens the camera
-  when?: 'friends' | 'away' | 'trial';   // default: friends
+  when?: 'friends' | 'away' | 'trial' | 'map';   // default: friends; 'map' = every driving day
 }
 
 export const MOMENTS: Moment[] = [
@@ -27,6 +27,9 @@ export const MOMENTS: Moment[] = [
   { id: 'm:xmas', icon: '🎄', label: T('一起过平安夜，看看圣诞树', 'Zusammen Heiligabend feiern und den Baum anschauen'), when: 'trial' },
   // nights in a hotel (Lübeck, Weimar)
   { id: 'm:call', icon: '📞', label: T('给朋友打个视频电话，说说今天去了哪', 'Die Freunde anrufen und von heute erzählen'), when: 'away' },
+  // the family's laminated paper map of Germany (12/24): whiteboard pen + stickers, never required
+  { id: 'm:mapline', icon: '🖊️', label: T('晚上用白板笔在大地图上把今天的路线连起来，拍一张照片再擦掉', 'Abends die Strecke von heute auf der großen Karte nachmalen, fotografieren, wegwischen'), photo: true, when: 'map' },
+  { id: 'm:mapfind', icon: '🗺️', label: T('在大地图上找到慕尼黑，贴上第一张小贴纸', 'München auf der großen Karte finden und den ersten Sticker kleben'), when: 'trial' },
   { id: 'm:card', icon: '✉️', label: T('给朋友写一张明信片', 'Den Freunden eine Postkarte schreiben'), when: 'away' },
 ];
 
@@ -34,6 +37,10 @@ export const MOMENTS: Moment[] = [
 export function momentsFor(date: string): Moment[] {
   const day = TRIP.find((d) => d.date === date);
   if (!day) return [];
+  const map = day.legIds.length ? MOMENTS.filter((m) => m.when === 'map') : [];
+  return [...pick(day, date), ...map];
+}
+function pick(day: (typeof TRIP)[number], date: string): Moment[] {
   const atFriends = /朋友/.test(day.stay.zh);
   const kind = date === '2026-12-24' ? 'trial' : atFriends ? 'friends' : day.to === 'muenchen' ? null : 'away';
   if (!kind) return MOMENTS.filter((m) => m.id === 'm:call');   // way home: call to say thank you
