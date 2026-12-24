@@ -5,6 +5,7 @@
 // (people say) where they are traditional rather than certain.
 import type { Bi } from './types';
 import type { Scene, Tale } from './tales';
+import { COMPOSER_LIVES } from './composers';
 
 const T = (zh: string, de: string): Bi => ({ zh, de });
 const s = (pic: string, zh: string, de: string): Scene => ({ pic, zh, de });
@@ -538,4 +539,5 @@ export const LIVES: Tale[] = [
       s('❓', '小扫想问你：你说话的时候，最喜欢用哪个德语词？哪个中文词？', 'Besi fragt: Welches deutsche Wort und welches chinesische Wort sagst du am liebsten?'),
     ],
   },
+  ...COMPOSER_LIVES,
 ];

@@ -34,16 +34,28 @@ export function openCharacters() {
   m.innerHTML = `<div class="sheet">
     <button class="card-close" aria-label="关闭">✕</button>
     <h2>👥 故事里的人 · Personen</h2>
-    <div class="sub">点一个人，听他的故事。歌德和席勒是样稿，其他人的画像还在画。</div>
-    <div class="people-grid">${CHARACTERS.map((c) => `
+    <div class="sub">点一个人，听他的故事。</div>
+    ${[['writer', '✍️ 作家和发明家 · Dichter und Erfinder'], ['composer', '🎵 音乐家 · Musiker']].map(([g, title]) => `
+      <h3 class="people-group">${title}</h3>
+      <div class="people-grid">${CHARACTERS.filter((c) => (c.group ?? 'writer') === g).map((c) => `
       <button class="person-cell" data-id="${c.id}">
         <div class="person-fig">${FIGURES[c.id] ?? `<span class="person-icon">${c.icon}</span>`}</div>
-        <b>${esc(c.name.zh)}</b><small>${esc(c.name.de)}</small></button>`).join('')}</div></div>`;
+        <b>${esc(c.name.zh)}</b><small>${esc(c.name.de)}</small></button>`).join('')}</div>`).join('')}</div>`;
   m.querySelector<HTMLButtonElement>('.card-close')!.onclick = () => { m.hidden = true; stopSpeaking(); };
   m.onclick = (e) => { if (e.target === m) { m.hidden = true; stopSpeaking(); } };
   m.querySelectorAll<HTMLButtonElement>('.person-cell').forEach((b) => {
     b.onclick = () => openCharacter(CHARACTERS.find((c) => c.id === b.dataset.id)!);
   });
+}
+
+/** Who this person knew: their own list plus anyone who lists them (only people on the page). */
+function knowsOf(c: Character) {
+  const out = (c.knows ?? []).filter((k) => CHARACTERS.some((x) => x.id === k.id));
+  for (const o of CHARACTERS) {
+    const back = o.knows?.find((k) => k.id === c.id);
+    if (back && !out.some((k) => k.id === o.id)) out.push({ id: o.id, how: back.how });
+  }
+  return out;
 }
 
 function openCharacter(c: Character) {
@@ -68,10 +80,13 @@ function openCharacter(c: Character) {
     <div class="row"><button class="btn" data-act="life">🔊 简单听听</button>
       ${c.lifeTale && taleById(c.lifeTale) ? `<button class="btn go" data-tale="${c.lifeTale}">📖 听他的一生（约 ${Math.round(minutes(taleById(c.lifeTale)!))} 分钟）</button>` : '<span class="soon">⏳ 完整的一生故事快来了</span>'}</div>
     <p class="life">${esc(c.life.zh)}</p>
-    ${c.works.length ? `<h4>📚 他的作品（儿童版）</h4>` + c.works.map((w, i) => `
+    ${c.works.length ? `<h4>${c.group === 'composer' ? '🎵 他的音乐' : '📚 他的作品（儿童版）'}</h4>` + c.works.map((w, i) => `
       <div class="work"><button class="btn" data-work="${i}">🔊 ${esc(w.title.zh)}${w.year ? ` <small>${w.year}</small>` : ''}</button>
-      ${w.tale && taleById(w.tale) ? `<button class="btn go" data-tale="${w.tale}">📖 听完整故事（约 ${Math.round(minutes(taleById(w.tale)!))} 分钟）</button>` : '<span class="soon">⏳ 完整故事快来了</span>'}
+      ${w.tale && taleById(w.tale) ? `<button class="btn go" data-tale="${w.tale}">📖 听完整故事（约 ${Math.round(minutes(taleById(w.tale)!))} 分钟）</button>` : c.group === 'composer' ? '<span class="soon">🎵 音乐片段快来了</span>' : '<span class="soon">⏳ 完整故事快来了</span>'}
       <p>${esc(w.retelling.zh)}</p></div>`).join('') : ''}
+    ${knowsOf(c).length ? `<h4>🤝 他认识的人</h4><div class="knows">${knowsOf(c).map((k) => { const o = CHARACTERS.find((x) => x.id === k.id)!; return `
+      <div class="know"><button class="know-who" data-person="${o.id}"><span class="know-fig">${FIGURES[o.id] ?? o.icon}</span><b>${esc(o.name.zh)}</b></button>
+      <button class="know-how" data-how="${o.id}">${esc(k.how.zh)}</button></div>`; }).join('')}</div>` : ''}
     <div class="row"><button class="btn go" data-act="ask-him">🎤 问问小扫：他是谁？</button></div>
   </div>`;
   const fig = () => m.querySelector('.flip-front .figure');
@@ -85,6 +100,12 @@ function openCharacter(c: Character) {
   m.querySelector<HTMLButtonElement>('[data-act=life]')!.onclick = () => say(c.life, fig());
   m.querySelectorAll<HTMLButtonElement>('[data-tale]').forEach((b) => {
     b.onclick = () => { greetCancelled = true; stopSpeaking(); openTale(taleById(b.dataset.tale!)!); };
+  });
+  m.querySelectorAll<HTMLButtonElement>('[data-person]').forEach((b) => {
+    b.onclick = () => { stopSpeaking(); openCharacter(CHARACTERS.find((x) => x.id === b.dataset.person)!); };
+  });
+  m.querySelectorAll<HTMLButtonElement>('[data-how]').forEach((b) => {
+    b.onclick = () => say(knowsOf(c).find((k) => k.id === b.dataset.how)!.how, fig());
   });
   m.querySelectorAll<HTMLButtonElement>('[data-work]').forEach((b) => {
     b.onclick = () => say(c.works[Number(b.dataset.work)].retelling, fig());
