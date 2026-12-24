@@ -101,7 +101,7 @@ export const CHARACTERS: Character[] = [
     ],
   },
   {
-    id: 'person:grimm', name: T('格林兄弟', 'Brüder Grimm'), years: '1785–1863 / 1786–1859', icon: '📚',
+    id: 'person:grimm', lifeTale: 'life:grimm', name: T('格林兄弟', 'Brüder Grimm'), years: '1785–1863 / 1786–1859', icon: '📚',
     places: ['city:hameln', 'poi:rattenfaenger', 'city:bremen'],
     role: T('童话收集人。在汉诺威一带出场，把散落的童话故事交给小扫。', 'Märchensammler. Geben Besi rund um Hannover die Märchen zurück.'),
     appears: [{ chapter: 3, how: T('兄弟俩在童话之路上等小扫，一人讲一个故事，帮孩子找回“童话之页”。', 'Auf der Märchenstraße erzählen sie je ein Märchen.') }],
@@ -111,7 +111,7 @@ export const CHARACTERS: Character[] = [
       { title: T('不来梅的音乐家', 'Die Bremer Stadtmusikanten'), tale: 'tale:stadtmusikanten',
         retelling: T('一头驴、一只狗、一只猫和一只公鸡都老了，主人不要它们了。它们决定一起去不来梅当音乐家。晚上它们在森林里看见一座房子，里面有强盗。四个朋友叠在一起，一起大叫，强盗吓跑了！它们就在小房子里快乐地住了下来。',
                         'Esel, Hund, Katze und Hahn wollen Musikanten werden. Übereinander gestellt rufen sie laut, die Räuber laufen weg, und die vier bleiben im Haus.') },
-      { title: T('星星银币', 'Die Sterntaler'),
+      { title: T('星星银币', 'Die Sterntaler'), tale: 'tale:sterntaler',
         retelling: T('一个小女孩什么都没有，可她把面包、帽子、衣服都送给了更需要的人。晚上，天上的星星落下来，变成了亮闪闪的银币。',
                         'Ein Mädchen verschenkt alles. Da fallen die Sterne als Taler vom Himmel.') },
     ],
