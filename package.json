@@ -8,6 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "map": "node scripts/build-map.mjs",
+    "roads": "tsx scripts/build-roads.mjs",
+    "map:history": "node scripts/build-history.mjs",
     "tts": "tsx scripts/tts/build.ts"
   },
   "dependencies": {
@@ -17,6 +19,11 @@
   },
   "devDependencies": {
     "@types/d3-geo": "^3.1.0",
+    "d3-delaunay": "^6.0.6",
+    "polyclip-ts": "^0.16.8",
+    "topojson-client": "^3.1.0",
+    "topojson-server": "^3.0.1",
+    "topojson-simplify": "^3.0.3",
     "tsx": "^4.23.16",
     "typescript": "^5.9.0",
     "vite": "^8.0.0",

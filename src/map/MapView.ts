@@ -7,10 +7,17 @@ import { CLUES } from '../content/quests';
 import type { Bi, LonLat } from '../content/types';
 import { project, projectLine, WORLD_H, WORLD_W } from './projection';
 import { RIVER_FLOW, downstream } from '../content/rivers';
+import { CANALS } from '../content/canals';
+import { ROADS } from '../content/roads';
+import roadLines from '../data/roads.json';
 
 // ---------- feature registry ----------
 
-export type Kind = 'state' | 'river' | 'mountain' | 'peak' | 'city' | 'poi' | 'confluence';
+/** What the "图层" button can show or hide (user, 12/24: too much on the map at once). */
+export type LayerKey = 'river' | 'canal' | 'road' | 'mountain' | 'poi';
+export const LAYER_OF: Partial<Record<Kind, LayerKey>> = { river: 'river', confluence: 'river', canal: 'canal', road: 'road', mountain: 'mountain', peak: 'mountain', poi: 'poi' };
+
+export type Kind = 'state' | 'river' | 'mountain' | 'peak' | 'city' | 'poi' | 'confluence' | 'canal' | 'road';
 export interface MapFeature {
   id: string;            // 'river:donau'
   kind: Kind;
@@ -39,6 +46,8 @@ const COLORS = {
   neighbourLine: 0xd8cfb8,
   stateLine: 0xffffff,
   river: 0x4a9fd8,
+  canal: 0x18a3a8,
+  road: 0x2456a6,
   riverLit: 0x1e7ce0,
   ridge: 0x9c7b4f,
   gold: 0xf4b400,
@@ -74,6 +83,38 @@ export class MapView {
   }
   lang: 'zh' | 'de' = 'zh';
   onSelect: (f: MapFeature | null) => void = () => {};
+  /** Gets every tap first (world position); return true to keep it from the map. */
+  onTap?: (x: number, y: number) => boolean;
+
+  // ---------- the past (history time line, ui/historyFilm.ts) ----------
+  /** While the time line is in the past, only our own stops and the big rivers keep their names,
+   *  as fixed points the child knows; `avoid` are the film's own names (world point + size in px). */
+  private past = false;
+  private pastHide = new Set<string>();
+  private pastAvoid: { at: [number, number]; w: number; h: number; dy: number }[] = [];
+  setPast(past: boolean, hide: Set<string> = new Set(), avoid: { at: [number, number]; w: number; h: number; dy: number }[] = []) {
+    const changed = this.past !== past;
+    this.past = past; this.pastHide = hide; this.pastAvoid = avoid;
+    this.layers.places.alpha = this.layers.labels.alpha = past ? 0.7 : 1;
+    this.layers.route.visible = this.layers.fx.visible = !past;
+    this.onZoom(changed);
+  }
+  /** Containers for the history layer: under the mountains and rivers, and above them. */
+  get historyLayers() { return { under: this.layers.history, over: this.layers.historyTop }; }
+  /** Puts the camera somewhere at once (the film moves it every frame). */
+  setCamera(x: number, y: number, scale: number) {
+    const vp = this.viewport, zoomed = Math.abs(vp.scale.x / scale - 1) > 0.002;
+    if (zoomed) vp.scale.set(scale);
+    vp.moveCenter(x, y);
+    if (zoomed) this.onZoom();
+  }
+  /** Allow zooming out to half of Europe (history), or back to the normal limits. */
+  wideZoom(on: boolean) { this.viewport.clampZoom({ minScale: this.fitScale * (on ? 0.2 : 0.7), maxScale: this.fitScale * 14 }); }
+  private keptInPast(id: string | undefined) {
+    if (!id || this.pastHide.has(id)) return false;
+    const f = this.features.get(id);
+    return f?.kind === 'city' ? (f.data as { rank: number }).rank === 1 : ['river:rhein', 'river:donau', 'river:elbe', 'river:weser'].includes(id);
+  }
 
   private fitScale = 1;
   private lastStrokeScale = 0;
@@ -111,7 +152,7 @@ export class MapView {
     app.stage.addChild(vp);
     vp.drag().pinch({ percent: 1.4 }).wheel({ smooth: 4 }).decelerate({ friction: 0.93 });
 
-    for (const name of ['base', 'states', 'terrain', 'water', 'lit', 'route', 'places', 'labels', 'fx']) {
+    for (const name of ['base', 'states', 'history', 'terrain', 'water', 'lit', 'route', 'historyTop', 'places', 'labels', 'fx']) {
       this.layers[name] = vp.addChild(new Container());
     }
     this.layers.labels.eventMode = 'none';
@@ -181,8 +222,23 @@ export class MapView {
     }
   }
 
+  /** Layers switched off by the family. Lit (story) and selected things still show. */
+  hiddenLayers = new Set<LayerKey>(['canal', 'road']);
+  setHiddenLayers(h: Iterable<LayerKey>) {
+    this.hiddenLayers = new Set(h);
+    this.onZoom(true);
+  }
+  private off(kind: Kind) {
+    const k = LAYER_OF[kind];
+    // The past has no motorways or canals, but always its rivers.
+    if (this.past && (k === 'canal' || k === 'road' || k === 'river')) return k !== 'river';
+    return !!k && this.hiddenLayers.has(k);
+  }
+  private isOff(id?: string) { const f = id ? this.features.get(id) : undefined; return !!f && this.off(f.kind) && !this.lit.has(f.id) && this.selected !== f.id; }
+
+  private mountainGfx!: Graphics;
   private drawMountains() {
-    const g = this.layers.terrain.addChild(new Graphics());
+    const g = this.mountainGfx = this.layers.terrain.addChild(new Graphics());
     for (const m of MOUNTAINS) {
       const line = projectLine(m.ridge);
       const f: MapFeature = { id: 'mountain:' + m.id, kind: 'mountain', name: m.name, facts: m.facts, lines: [line], data: m };
@@ -209,6 +265,7 @@ export class MapView {
     }
   }
 
+  private roadGfx!: Graphics;
   private drawWater() {
     const lakes = this.layers.water.addChild(new Graphics());
     for (const l of MAP.lakes) for (const p of l.polygons) lakes.poly(projectLine(p[0])).fill(COLORS.sea).stroke({ width: 1, color: COLORS.river, alpha: 0.6 });
@@ -235,6 +292,25 @@ export class MapView {
           for (let k = 2; k < pts.length; k += 2) cum.push(cum[cum.length - 1] + Math.hypot(pts[k] - pts[k - 2], pts[k + 1] - pts[k - 1]));
           if (cum[cum.length - 1] > 4) this.flowLines.push({ river: r.id, pts, cum, len: cum[cum.length - 1], major: ['rhein', 'donau', 'elbe', 'weser', 'main', 'oder', 'mosel', 'inn'].includes(r.id) });
         }
+      }
+    }
+    for (const c of CANALS) {
+      const line = projectLine(c.path);
+      const f: MapFeature = { id: 'canal:' + c.id, kind: 'canal', name: c.name, facts: c.facts, lines: [line], data: c };
+      this.features.set(f.id, f);
+      const [x, y] = pointAt(line, 0.5);
+      this.addLabel(f.id, c.name, x, y, { fontSize: 11, fill: 0x0f7f86, fontStyle: 'italic' }, 2.2, undefined, 0, -34);
+    }
+    this.roadGfx = this.layers.water.addChild(new Graphics());
+    for (const r of ROADS) {
+      const line = projectLine((roadLines as unknown as Record<string, LonLat[]>)[r.id]);
+      const f: MapFeature = { id: 'road:' + r.id, kind: 'road', name: { zh: `${r.no} 高速公路`, de: `Autobahn ${r.no}` }, facts: r.facts, lines: [line], data: r };
+      this.features.set(f.id, f);
+      const total = polylineLength(line);
+      // Blue-and-white signs along the road; the longer the road, the more signs.
+      for (const t of total > 1200 ? [0.2, 0.5, 0.8] : total > 500 ? [0.33, 0.7] : [0.5]) {
+        const [x, y] = pointAt(line, t);
+        this.addLabel(f.id, { zh: r.no, de: '' }, x, y, { fontSize: 12, fontWeight: '700', fill: 0xffffff, stroke: { color: COLORS.road, width: 12, join: 'round' } }, 1.0, undefined, 0, -10);
       }
     }
     this.flowGfx = this.layers.water.addChild(new Graphics());
@@ -304,7 +380,7 @@ export class MapView {
     const step = this.flowAcc; this.flowAcc = 0;
     const g = this.flowGfx;
     g.clear();
-    if (!this.flowOn) return;
+    if (!this.flowOn || this.off('river')) return;
     const s = this.viewport.scale.x;
     const spacing = Math.max(18, 46 / s);
     this.flowPhase = (this.flowPhase + step * 0.022 / Math.max(0.6, s)) % spacing;
@@ -323,15 +399,34 @@ export class MapView {
     }
   }
 
+  private drawRoads(s: number) {
+    const g = this.roadGfx;
+    g.clear();
+    if (this.off('road')) return;
+    const w = Math.min(7, Math.max(3, 4.5 / s));
+    const lines = ROADS.map((r) => this.features.get('road:' + r.id)!.lines![0]);
+    for (const l of lines) g.poly(l, false).stroke({ width: w, color: COLORS.road, cap: 'round', join: 'round' });
+    for (const l of lines) g.poly(l, false).stroke({ width: w * 0.3, color: 0xffffff, cap: 'round', join: 'round' });
+  }
+
   private redrawWater() {
     const s = this.viewport.scale.x;
     const g = this.riverGfx;
     g.clear();
-    for (const r of MAP.rivers) {
+    this.mountainGfx.visible = !this.off('mountain');
+    this.drawRoads(s);
+    if (!this.off('river')) for (const r of MAP.rivers) {
       const major = ['rhein', 'donau', 'elbe', 'weser', 'main', 'oder', 'mosel', 'inn'].includes(r.id);
       const f = this.features.get('river:' + r.id)!;
       const w = Math.max(major ? 3.2 : 2, (major ? 4 : 2.4) / s * (this.zoom > 3 ? 1.2 : 1));
       for (const l of f.lines!) g.poly(l, false).stroke({ width: Math.min(w, major ? 7 : 4.5), color: COLORS.river, cap: 'round', join: 'round' });
+    }
+    // Canals: teal with a pale centre line, so they never look like a river.
+    if (!this.off('canal')) for (const c of CANALS) {
+      const l = this.features.get('canal:' + c.id)!.lines![0];
+      const w = Math.min(5, Math.max(2.4, 3 / s));
+      g.poly(l, false).stroke({ width: w, color: COLORS.canal, cap: 'round', join: 'round' });
+      g.poly(l, false).stroke({ width: w * 0.35, color: 0xffffff, alpha: 0.9, cap: 'round', join: 'round' });
     }
   }
 
@@ -390,7 +485,7 @@ export class MapView {
     const size = (style.fontSize as number) ?? 12;
     const t = new Text({
       // Chinese on top; German smaller underneath (user, 12/24).
-      text: name.zh + '\n<de>' + name.de + '</de>',
+      text: name.de ? name.zh + '\n<de>' + name.de + '</de>' : name.zh,
       style: {
         fontFamily: FONT, align: 'center', lineHeight: size * 2.15, stroke: { color: 0xffffff, width: 4, join: 'round' }, ...style, fontSize: size * 2,
         tagStyles: { de: { fontSize: Math.round(size * 2 * 0.72), fontWeight: '400' } },
@@ -430,11 +525,19 @@ export class MapView {
       l.text.scale.set(k * 0.5);
       l.text.position.set(l.x + l.ox * k, l.y + l.oy * k);
       const forced = l.feature && (this.lit.has(l.feature) || this.selected === l.feature);
-      l.text.visible = !!forced || (z >= l.minZ && (l.maxZ === undefined || z <= l.maxZ));
+      l.text.visible = !!forced || (!this.isOff(l.feature) && z >= l.minZ && (l.maxZ === undefined || z <= l.maxZ));
+      if (this.past && !this.keptInPast(l.feature)) l.text.visible = false;
     }
     for (const [id, node] of this.pointNodes) {
       const f = this.features.get(id)!;
       node.scale.set(k);
+      if (this.past) {
+        // Our own stops step aside where the film writes a name or puts a person.
+        const [x, y] = f.at!;
+        node.visible = f.kind === 'city' && this.keptInPast(id)
+          && !this.pastAvoid.some((a) => Math.abs(x - a.at[0]) * s < a.w / 2 + 8 && (y - a.at[1]) * s > a.dy - 8 && (y - a.at[1]) * s < a.dy + a.h + 8);
+        continue;
+      }
       if (f.kind === 'confluence') {
         node.visible = this.lit.has(id) || this.selected === id || z >= 1.6;
       } else if (f.kind === 'poi' || f.kind === 'peak') {
@@ -448,6 +551,7 @@ export class MapView {
         const rank = (f.data as { rank: number }).rank;
         node.visible = rank <= 2 || z >= (this.tales.has(id) ? 1.2 : 2.0) || this.lit.has(id);
       }
+      if (this.isOff(id)) node.visible = false;
     }
     this.spreadIcons(s, k * s);
     this.declutter(s, k * s);
@@ -551,6 +655,8 @@ export class MapView {
     if (f?.kind === 'city') r = [0, 100, 80, 60][(f.data as { rank: number }).rank] ?? 60;
     else if (f?.kind === 'poi') r = this.tales.has(id) ? 58 : 50;
     else if (f?.kind === 'river') r = 35;
+    else if (f?.kind === 'canal') r = 33;
+    else if (f?.kind === 'road') r = 34;
     else if (f?.kind === 'mountain') r = 30;
     else if (f?.kind === 'peak') r = 25;
     else if (f?.kind === 'state') r = 10;
@@ -569,6 +675,7 @@ export class MapView {
     type R = { x0: number; y0: number; x1: number; y1: number; f?: string; icon?: boolean };
     const placed: R[] = [];
     const hit = (r: R, area = false) => placed.some((o) => o.f !== r.f && !(area && o.icon) && r.x0 < o.x1 && r.x1 > o.x0 && r.y0 < o.y1 && r.y1 > o.y0);
+    if (this.past) for (const a of this.pastAvoid) placed.push({ x0: a.at[0] * s - a.w / 2, x1: a.at[0] * s + a.w / 2, y0: a.at[1] * s + a.dy, y1: a.at[1] * s + a.dy + a.h });
     // Visible place icons are obstacles for every label but their own.
     for (const [id, node] of this.pointNodes) {
       if (!node.visible) continue;
@@ -652,7 +759,7 @@ export class MapView {
     g.clear();
     for (const id of this.lit) {
       const f = this.features.get(id)!;
-      if (f.kind === 'river') {
+      if (f.kind === 'river' || f.kind === 'canal' || f.kind === 'road') {
         for (const l of f.lines!) {
           g.poly(l, false).stroke({ width: Math.max(10, 12 / s), color: 0x9fd8ff, alpha: 0.55, cap: 'round', join: 'round' });
           g.poly(l, false).stroke({ width: Math.max(4, 5 / s), color: COLORS.riverLit, cap: 'round', join: 'round' });
@@ -670,6 +777,7 @@ export class MapView {
         for (const d of down) for (const l of this.features.get('river:' + d)?.lines ?? []) g.poly(l, false).stroke({ width: Math.max(4, 6 / s), color: COLORS.gold, alpha: 0.4, cap: 'round' });
         for (const l of f.lines!) g.poly(l, false).stroke({ width: Math.max(6, 8 / s), color: COLORS.gold, alpha: 0.8, cap: 'round' });
       }
+      if (f?.kind === 'canal' || f?.kind === 'road') g.poly(f.lines![0], false).stroke({ width: Math.max(6, 8 / s), color: COLORS.gold, alpha: 0.8, cap: 'round' });
       if (f?.kind === 'mountain') g.poly(f.lines![0], false).stroke({ width: 44, color: COLORS.gold, alpha: 0.45, cap: 'round', join: 'round' });
     }
   }
@@ -715,6 +823,7 @@ export class MapView {
   // ---------- hit testing ----------
 
   private handleTap(x: number, y: number) {
+    if (this.onTap?.(x, y)) return;
     const f = this.hitTest(x, y);
     this.onSelect(f);
   }
@@ -733,12 +842,12 @@ export class MapView {
     }
     if (best) return best;
     for (const f of this.features.values()) {
-      if (f.kind !== 'river') continue;
+      if ((f.kind !== 'river' && f.kind !== 'canal' && f.kind !== 'road') || this.isOff(f.id)) continue;
       for (const l of f.lines!) { const d = distToPolyline(l, x, y); if (d < px(14) && d < bestD) { best = f; bestD = d; } }
     }
     if (best) return best;
     for (const f of this.features.values()) {
-      if (f.kind !== 'mountain') continue;
+      if (f.kind !== 'mountain' || this.isOff(f.id)) continue;
       const d = distToPolyline(f.lines![0], x, y);
       if (d < Math.max(20, px(12)) && d < bestD) { best = f; bestD = d; }
     }

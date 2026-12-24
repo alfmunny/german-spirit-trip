@@ -312,7 +312,7 @@ export async function renderAskBlock(box: HTMLElement, target: AskTarget) {
 // ---------- long press anywhere ----------
 // Left alone: the ask panel itself, inputs, and everything where a long press already means
 // "parent" (extras.ts onLongPress) or "record".
-const SKIP = '#map, .ask-layer, .login-layer, .pin-layer, .parent-sheet, .review-layer, input, textarea, select, #btn-play, .day-head, .clue-pic, [data-act=seen], #btn-ask, #btn-notes';
+const SKIP = '#map, .ask-layer, .login-layer, .pin-layer, .parent-sheet, .review-layer, input, textarea, select, #btn-play, .day-head, .clue-pic, [data-act=seen], #btn-ask, #btn-notes, .g-stage, .h-bar, .h-paintbar';
 const PAIRS = ['.sub-body', '.tale-text', '.tour-text', '.i-text', '.card-facts'];
 
 function textTarget(el: HTMLElement): AskTarget | undefined {

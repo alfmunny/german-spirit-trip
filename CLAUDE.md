@@ -26,6 +26,7 @@ Two sessions work at the same time. Stay in your lane so nobody overwrites the o
 npm install && npm run dev        # web app, http://localhost:5173/german-spirit-trip/
 npm run build                     # tsc + vite build (PWA)
 npm run map                       # regenerate src/data/map.json from Natural Earth
+npm run roads                     # regenerate src/data/roads.json (motorway curves) from src/content/roads.ts
 npm --prefix server install
 npm --prefix server run dev       # API on http://localhost:8787
 npm --prefix server test          # vitest
@@ -35,7 +36,10 @@ npm --prefix server test          # vitest
 
 - `src/map/` PixiJS map engine (projection, layers, hit testing, highlight, route)
 - `src/story/` broom + narration player (one cue = one sentence = one audio clip)
+- `src/games/` mini-games + points board. `hub.ts` = game hall and board, `points.ts` = who has how many (kv `games`), `kit.ts` = what a game gets (`GameDef.start(ctx)`); add a game file and list it in `GAMES`
+- `src/ui/layers.ts` the one 图层 button (rivers, canals, motorways, mountains, places); other features add an entry with `addLayerAction`
 - `src/content/` read-only content, ids like `state:by`, `river:donau`, `city:weimar`, `poi:ulmer-muenster`, `q:ch1:04`
+- History film (⏳ 德国历史): story and actors in `src/content/history.ts`, player `src/ui/historyFilm.ts` (every frame is a pure function of step + seconds, so the time line can be dragged), drawn as a layer on the main map by `src/map/HistoryLayer.ts` (never a second map; right end of the time line = today; opened by the event `besi:history`; `MapView.setPast` thins out names meanwhile), figures `src/ui/historyFigures.ts`, map pieces `src/data/history.json` built by `npm run map:history` (simplified borders, for children only)
 - `src/db/`, `src/sync/` local IndexedDB store + outbox sync (replaces `src/store.ts`)
 - `src/ui/` DOM UI (ask panel, cards, quiz, crests, notes, diary, settings) — no UI framework
 - `server/` Fastify + better-sqlite3 + sharp; `server/db/schema.sql` is the source of truth for user data
@@ -46,7 +50,7 @@ npm --prefix server test          # vitest
 
 - **The repo is public.** Never commit children's data, photos, `.env`, API keys or the `data/` directory. Keys live only in server env (`fly secrets set`). The browser never sees an API key; it calls our own `/api/*`.
 - Offline first: every user write goes to IndexedDB first, then the outbox. The app must stay usable with no network and no server.
-- Learning, not scoring: wrong answers get a gentle explanation and the child is helped to the right answer. Never show points or "wrong" counts.
+- Learning, not scoring: wrong answers get a gentle explanation and the child is helped to the right answer. Never show points or "wrong" counts in quizzes, stories or clues. Points exist only in the mini-games (`src/games/`): they only go up, there is no losing and no time-out.
 - All user-visible text is `{ zh, de }`. Speech: cached MP3 → `/api/tts` → Web Speech fallback.
 - Claude: `@anthropic-ai/sdk`, model `claude-opus-5-6`, `output_config.effort` `low` for Q&A and `medium` for the diary, server-side fallbacks on, handle `stop_reason: "refusal"`. Prompts are kid-safe: short sentences, warm tone, no scary content, admit when unsure.
 - Times are UTC milliseconds; diary days use Europe/Berlin.

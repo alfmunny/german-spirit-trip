@@ -10,6 +10,10 @@ import { CLUES, PAGES, PAGE_NEEDS, type Clue } from '../content/quests';
 import { TRIP } from '../content/trip';
 import { speak, stopSpeaking } from '../story/speech';
 import { FIGURES, REAL_PORTRAITS } from './portraits';
+import { playTune, stopMusic } from './musicBox';
+
+/** Apple Music search link (opens the Music app on iPad/Mac); a search avoids hard-coding album ids. */
+const appleMusicUrl = (q: string) => `https://music.apple.com/de/search?term=${encodeURIComponent(q.replace(/[„“”"()]/g, ' ').replace(/\s+/g, ' ').trim())}`;
 import * as store from '../store';
 import { taleById } from '../content/tales';
 import { openTale, minutes } from './talePlayer';
@@ -79,10 +83,12 @@ function openCharacter(c: Character) {
     <p class="role">${esc(c.role.zh)}</p>
     <div class="row"><button class="btn" data-act="life">🔊 简单听听</button>
       ${c.lifeTale && taleById(c.lifeTale) ? `<button class="btn go" data-tale="${c.lifeTale}">📖 听他的一生（约 ${Math.round(minutes(taleById(c.lifeTale)!))} 分钟）</button>` : '<span class="soon">⏳ 完整的一生故事快来了</span>'}</div>
+    ${c.tune ? `<div class="row"><button class="btn go tune-btn" data-act="tune">🎵 听一小段：${esc(c.tune.title.zh)}</button></div>` : ''}
     <p class="life">${esc(c.life.zh)}</p>
     ${c.works.length ? `<h4>${c.group === 'composer' ? '🎵 他的音乐' : '📚 他的作品（儿童版）'}</h4>` + c.works.map((w, i) => `
       <div class="work"><button class="btn" data-work="${i}">🔊 ${esc(w.title.zh)}${w.year ? ` <small>${w.year}</small>` : ''}</button>
-      ${w.tale && taleById(w.tale) ? `<button class="btn go" data-tale="${w.tale}">📖 听完整故事（约 ${Math.round(minutes(taleById(w.tale)!))} 分钟）</button>` : c.group === 'composer' ? '<span class="soon">🎵 音乐片段快来了</span>' : '<span class="soon">⏳ 完整故事快来了</span>'}
+      ${w.tale && taleById(w.tale) ? `<button class="btn go" data-tale="${w.tale}">📖 听完整故事（约 ${Math.round(minutes(taleById(w.tale)!))} 分钟）</button>` : c.group === 'composer' ? '' : '<span class="soon">⏳ 完整故事快来了</span>'}
+      ${c.group === 'composer' ? `<a class="btn apple-music" target="_blank" rel="noopener" href="${appleMusicUrl(c.name.de + ' ' + w.title.de)}">🎧 在 Apple Music 里听整首</a>` : ''}
       <p>${esc(w.retelling.zh)}</p></div>`).join('') : ''}
     ${knowsOf(c).length ? `<h4>🤝 他认识的人</h4><div class="knows">${knowsOf(c).map((k) => { const o = CHARACTERS.find((x) => x.id === k.id)!; return `
       <div class="know"><button class="know-who" data-person="${o.id}"><span class="know-fig">${FIGURES[o.id] ?? o.icon}</span><b>${esc(o.name.zh)}</b></button>
@@ -90,14 +96,24 @@ function openCharacter(c: Character) {
     <div class="row"><button class="btn go" data-act="ask-him">🎤 问问小扫：他是谁？</button></div>
   </div>`;
   const fig = () => m.querySelector('.flip-front .figure');
-  m.querySelector<HTMLButtonElement>('.card-close')!.onclick = () => { m.hidden = true; stopSpeaking(); };
-  m.querySelector<HTMLButtonElement>('.back')!.onclick = () => { stopSpeaking(); openCharacters(); };
+  m.querySelector<HTMLButtonElement>('.card-close')!.onclick = () => { m.hidden = true; stopSpeaking(); stopMusic(); };
+  m.querySelector<HTMLButtonElement>('.back')!.onclick = () => { stopSpeaking(); stopMusic(); openCharacters(); };
   const flipBtn = m.querySelector<HTMLButtonElement>('[data-act=flip]')!;
   flipBtn.onclick = () => m.querySelector('#flip')!.classList.toggle('flipped');
   // Only offer the real likeness when the bundled image actually loads (never an empty frame).
   if (real) { const img = new Image(); img.onload = () => { flipBtn.hidden = false; }; img.src = real.file; }
   m.querySelector<HTMLButtonElement>('[data-act=ask-him]')!.onclick = () => openAsk({ label: c.name, featureId: `person:${c.id}`, kind: '历史人物' });
   m.querySelector<HTMLButtonElement>('[data-act=life]')!.onclick = () => say(c.life, fig());
+  const tuneBtn = m.querySelector<HTMLButtonElement>('[data-act=tune]');
+  if (tuneBtn && c.tune) tuneBtn.onclick = async () => {
+    const f = fig(); f?.classList.add('speaking');
+    tuneBtn.textContent = '🎶 正在弹…（再点一下停）';
+    if (tuneBtn.dataset.playing) { stopMusic(); return; }
+    tuneBtn.dataset.playing = '1';
+    await playTune(c.tune!.notes, c.tune!.bpm);
+    delete tuneBtn.dataset.playing; f?.classList.remove('speaking');
+    tuneBtn.textContent = `🎵 听一小段：${c.tune!.title.zh}`;
+  };
   m.querySelectorAll<HTMLButtonElement>('[data-tale]').forEach((b) => {
     b.onclick = () => { greetCancelled = true; stopSpeaking(); openTale(taleById(b.dataset.tale!)!); };
   });
