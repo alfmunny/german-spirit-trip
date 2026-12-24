@@ -388,7 +388,7 @@ export function openHistoryFilm(map: MapView, startLang: Lang = 'zh', closeCard:
     c.hidden = false;
     c.innerHTML = `<button class="card-close" aria-label="关闭">✕</button>${HISTORY_FIGURES[id]}<div class="h-info"><h3>${esc(p.name.zh)} <small>${esc(p.name.de)}</small></h3>
       <p class="h-who1">${esc(p.who[lang])}</p><p class="h-who2">${esc(p.who[lang === 'zh' ? 'de' : 'zh'])}</p>
-      <div class="row"><button class="btn" data-c="read" aria-label="再听一遍">🔊</button><button class="btn" data-c="ask">❓ 问小扫</button>${CHARACTERS.find((x) => x.history === id) ? '<button class="btn" data-c="card">🃏 他的卡牌</button>' : ''}<button class="btn go" data-c="on">▶ 继续</button></div></div>`;
+      <div class="row"><button class="btn" data-c="read" aria-label="再听一遍">🔊</button><button class="btn" data-c="ask">❓ 问小扫</button>${CHARACTERS.find((x) => x.history === id) ? '<button class="btn" data-c="card">🃏 人物卡</button>' : ''}<button class="btn go" data-c="on">▶ 继续</button></div></div>`;
     const f = c.querySelector('.figure')!;
     const read = () => { f.classList.add('speaking'); say(p.who, lang).then(() => f.classList.remove('speaking')); };
     c.querySelector<HTMLElement>('.card-close')!.onclick = () => { stopSpeaking(); c.hidden = true; };
