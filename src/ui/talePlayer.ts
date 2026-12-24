@@ -44,6 +44,7 @@ export function openTale(t: Tale, lang: 'zh' | 'de' = 'zh', onClose?: () => void
       b.classList.toggle('on', i >= Number(b.dataset.ch) && i < next);
     });
     $('.tale-progress').style.width = `${((i + 1) / t.scenes.length) * 100}%`;
+    if (playing) void import('./collection').then((c) => c.markHeard(t.id, i, t.scenes.length));
   };
   const run = async () => {
     const my = ++token;

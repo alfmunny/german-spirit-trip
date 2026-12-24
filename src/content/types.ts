@@ -52,4 +52,5 @@ export interface Leg {
   path: LonLat[];
   cues: NarrationCue[];
   finale: Bi;            // shown when the leg ends (page found)
+  noPage?: true;         // a travel leg: the page comes later from clues/quiz, not from finishing it
 }

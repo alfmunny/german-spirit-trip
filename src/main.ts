@@ -4,12 +4,15 @@ import { MapView, type MapFeature } from './map/MapView';
 import { StoryPlayer } from './story/StoryPlayer';
 import { speak, stopSpeaking } from './story/speech';
 import { LEGS } from './content/legs';
+import { questionsFor } from './content/questions';
+import { openQuiz } from './ui/quiz';
 import { STATES } from './content/geo';
 import type { StateInfo } from './content/types';
 import * as store from './store';
 import { openCharacters, openPlan, pagesFromClues } from './ui/extras';
 import { TALES, talesFor } from './content/tales';
 import { openTale } from './ui/talePlayer';
+import { openCollection, announceTrophies } from './ui/collection';
 import { RIVER_FLOW, downstream, seaOf } from './content/rivers';
 import { TOURS } from './content/tours';
 import { playTour, activeTour } from './ui/tourPlayer';
@@ -51,11 +54,23 @@ async function boot() {
   map.setTales(new Set(TALES.flatMap((t) => t.places)));
   renderCrestCount();
   const allPages = async () => [...new Set([...((await store.kvGet<number[]>('pages')) ?? []), ...(await pagesFromClues())])];
-  renderPages(await allPages());
+  (renderPages(await allPages()), void announceTrophies(allPages));
 
   // ---- story player ----
-  const leg = LEGS[0];
+  // One leg per travel day (chapters ①–⑤ + home). `legIdx` = the leg on the map now;
+  // finishing a leg doesn't jump ahead: the next press of ▶ offers the next leg.
+  let legIdx = Math.min(LEGS.length - 1, Math.max(0, (await store.kvGet<number>('legIdx')) ?? 0));
+  let leg = LEGS[legIdx];
   let replaying = false;   // parent replay: progress stays as it is
+  const CH = ['', '①', '②', '③', '④', '⑤'];
+  const chName = (c: number) => (c <= 5 ? `第${CH[c]}章` : '尾声');
+  const playLabel = () => {
+    if (player.isPlaying) return '暂停';
+    if (player.cueIndex >= leg.cues.length - 1 && finished) return legIdx + 1 < LEGS.length ? `下一段：${chName(LEGS[legIdx + 1].chapter)}` : '再听一遍';
+    return player.cueIndex >= 0 ? '继续' : `播放${chName(leg.chapter)}`;
+  };
+  let finished = false;
+  const setLabel = () => { $('btn-play').querySelector('.lbl')!.textContent = playLabel(); };
   const player = new StoryPlayer(map, leg, {
     onHold: () => openParentPage(),
     onCue: (i) => {
@@ -67,45 +82,71 @@ async function boot() {
     },
     onState: (playing) => {
       $('btn-play').querySelector('.ico')!.textContent = playing ? '⏸' : '▶';
-      $('btn-play').querySelector('.lbl')!.textContent = playing ? '暂停' : player.cueIndex >= 0 ? '继续' : '播放第①章';
+      setLabel();
     },
     onFinish: async () => {
-      if (replaying) { replaying = false; showFinale(leg.finale); $('btn-play').querySelector('.lbl')!.textContent = '再听一遍'; return; }
+      finished = true;
+      if (replaying) { replaying = false; showFinale(leg.finale, leg.chapter); setLabel(); return; }
       await store.kvSet('broomCue', leg.cues.length);
-      const pages = (await store.kvGet<number[]>('pages')) ?? [];
-      if (!pages.includes(leg.chapter)) pages.push(leg.chapter);
-      await store.kvSet('pages', pages);
-      renderPages(pages);
-      showFinale(leg.finale);
-      $('btn-play').querySelector('.lbl')!.textContent = '再听一遍';
+      if (!leg.noPage) {
+        const pages = (await store.kvGet<number[]>('pages')) ?? [];
+        if (!pages.includes(leg.chapter)) pages.push(leg.chapter);
+        await store.kvSet('pages', pages);
+      }
+      (renderPages(await allPages()), void announceTrophies(allPages));
+      showFinale(leg.finale, leg.chapter);
+      setLabel();
     },
   });
+  const switchLeg = async (k: number) => {
+    legIdx = Math.max(0, Math.min(LEGS.length - 1, k));
+    leg = LEGS[legIdx];
+    finished = false;
+    await store.kvSet('legIdx', legIdx);
+    await store.kvSet('broomCue', -1, { noHistory: true });
+    player.setLeg(leg);
+    setLabel();
+  };
 
   $('btn-play').onclick = async () => {
     if (player.isPlaying) return player.pause();
+    if (finished && !replaying && legIdx + 1 < LEGS.length) await switchLeg(legIdx + 1);
     if (player.cueIndex < 0 && !replaying) {
       const [fz, tz] = leg.title.zh.split('：')[1].split('→').map((x) => x.trim());
       if (!(await confirmDepart(fz, tz, leg.title.de.split('→')[1].trim()))) return;
     }
+    finished = false;
     player.play();
   };
   // Parent page: long press on the play button or on the broom.
   const openParentPage = () => openParent({
     cue: () => player.cueIndex,
-    placeAt: (i) => { replaying = false; player.placeAt(i); if (i >= 0 && i < leg.cues.length) showSubtitle(leg.cues[i].text); },
-    replay: () => { replaying = true; player.reset(); player.play(); },
+    legIdx: () => legIdx,
+    setLeg: async (k) => { replaying = false; await switchLeg(k); },
+    placeAt: (i) => { replaying = false; finished = i >= leg.cues.length; player.placeAt(i); if (i >= 0 && i < leg.cues.length) showSubtitle(leg.cues[i].text); setLabel(); },
+    replay: async (chapter) => {
+      const k = LEGS.findIndex((l) => l.chapter === chapter);
+      if (k >= 0 && k !== legIdx) await switchLeg(k);
+      replaying = true; player.reset(); player.play();
+    },
+    quiz: (chapter) => openQuiz(chapter, lang, async () => (renderPages(await allPages()), void announceTrophies(allPages))),
     refresh: async () => {
       map.visited = new Set(Object.keys(await store.getVisits()));
       crests = await store.getCrests();
       map.refreshPoints();
       renderCrestCount();
-      renderPages(await allPages());
+      (renderPages(await allPages()), void announceTrophies(allPages));
+      const k = (await store.kvGet<number>('legIdx')) ?? 0;
+      if (k !== legIdx) { legIdx = k; leg = LEGS[k]; player.setLeg(leg); }
       const c = (await store.kvGet<number>('broomCue')) ?? -1;
+      finished = c >= leg.cues.length;
       player.placeAt(c);
+      setLabel();
     },
   });
   onLongPress($('btn-play'), openParentPage);
-  { const c = await store.kvGet<number>('broomCue'); if (c != null && c >= 0) player.placeAt(c); }
+  { const c = await store.kvGet<number>('broomCue'); if (c != null && c >= 0) { finished = c >= leg.cues.length; player.placeAt(c); setLabel(); } }
+  window.addEventListener('besi:pages', async () => (renderPages(await allPages()), void announceTrophies(allPages)));
   $('btn-intro').onclick = () => playIntro();
   $('btn-tour').onclick = () => { if (player.isPlaying) player.pause(); closeCard(); map.stopLeaf(); playTour(map, TOURS[0]); };
   initAsk({ lang: () => lang, map, canvas: app.canvas, kindName: (k) => KIND_LABEL[k]?.[0] ?? '' });
@@ -122,8 +163,9 @@ async function boot() {
   };
   $('btn-home').onclick = () => { map.fit(); map.select(null); closeCard(); };
   $('btn-crests').onclick = () => openCrestBook();
+  $('btn-collection').onclick = () => openCollection({ pages: allPages, openCrests: openCrestBook, lang: () => lang });
   $('btn-people').onclick = () => openCharacters();
-  $('btn-plan').onclick = () => openPlan(async () => renderPages(await allPages()), (id) => {
+  $('btn-plan').onclick = () => openPlan(async () => (renderPages(await allPages()), void announceTrophies(allPages)), (id) => {
     const f = map.features.get(id);
     if (!f) return;
     const [x, y] = map.anchorOf(f);
@@ -279,6 +321,7 @@ async function boot() {
           renderCrestCount();
           map.highlight('state:' + s.id);
           toast(`✨ ${s.name.zh}的州徽点亮了！`);
+          setTimeout(() => void announceTrophies(allPages), 2800);
           setTimeout(refresh, 900);
         } else {
           b.classList.add('wrong');
@@ -331,13 +374,15 @@ function showSubtitle(t: { zh: string; de: string }) {
   $('sub-alt').textContent = t[lang === 'zh' ? 'de' : 'zh'];
 }
 
-function showFinale(t: { zh: string; de: string }) {
+function showFinale(t: { zh: string; de: string }, chapter?: number) {
   const m = $('modal');
   m.hidden = false;
   m.innerHTML = `<div class="sheet finale"><div class="big">📖✨</div>
     <p><b>${esc(t.zh)}</b></p><p style="opacity:.7">${esc(t.de)}</p>
-    <p style="font-size:15px;opacity:.7">下一步：回答“守书人的问题”（题库会在下一个版本接进来）。</p>
+    ${chapter && questionsFor(chapter).length ? `<button class="btn" id="finale-quiz">🎯 去闯关：守书人的问题</button>` : ''}
     <button class="btn go" id="finale-ok">好的！</button></div>`;
+  const qb = document.getElementById('finale-quiz');
+  if (qb && chapter) qb.onclick = () => { m.hidden = true; openQuiz(chapter, lang, () => window.dispatchEvent(new Event('besi:pages'))); };
   speak(t[lang], lang, 4);
   $('finale-ok').onclick = () => { m.hidden = true; };
 }

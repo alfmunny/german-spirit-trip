@@ -27,6 +27,7 @@ export class StoryPlayer {
   private sparkleAcc = 0;
   private time = 0;
   private follow = false;
+  private ended = false;         // the last cue has been read to the end
   lang: 'zh' | 'de' = 'zh';
 
   constructor(private map: MapView, private leg: Leg, private ev: PlayerEvents) {
@@ -57,7 +58,8 @@ export class StoryPlayer {
 
   play() {
     if (this.playing) return;
-    if (this.cue >= this.leg.cues.length - 1 && this.t >= 1) this.reset();
+    if (this.ended) this.reset();
+    this.ended = false;
     this.playing = true;
     this.follow = true;
     this.ev.onState(true);
@@ -78,10 +80,24 @@ export class StoryPlayer {
 
   reset() {
     this.pause();
+    this.ended = false;
     this.cue = -1;
     this.t = this.from = this.to = 0;
     this.map.clearLit();
     this.map.setRouteProgress(0);
+    this.place();
+  }
+
+  /** Switch to another leg (chapter): broom goes to its start, nothing plays. */
+  setLeg(leg: Leg) {
+    this.pause();
+    this.leg = leg;
+    this.pts = projectLine(leg.path);
+    this.map.clearLit();
+    this.map.setRoute(leg.path, 0);
+    this.cue = -1;
+    this.ended = false;
+    this.t = this.from = this.to = 0;
     this.place();
   }
 
@@ -94,6 +110,7 @@ export class StoryPlayer {
     this.map.clearLit();
     const n = this.leg.cues.length;
     const k = Math.max(-1, Math.min(n, i));
+    this.ended = k >= n;
     for (let j = 0; j <= Math.min(k, n - 1); j++) for (const id of this.leg.cues[j].highlight) this.map.highlight(id);
     this.cue = k >= n ? n - 1 : k;
     this.t = this.from = this.to = k < 0 ? 0 : k >= n ? 1 : this.leg.cues[k].at;
@@ -140,7 +157,7 @@ export class StoryPlayer {
     const next = () => {
       if (token !== this.token || !spoken || !moved) return;
       if (i + 1 < this.leg.cues.length) setTimeout(() => token === this.token && this.runCue(i + 1), 450);
-      else { this.playing = false; this.follow = false; this.ev.onState(false); this.ev.onFinish(); }
+      else { this.playing = false; this.follow = false; this.ended = true; this.ev.onState(false); this.ev.onFinish(); }
     };
     this.onArrive = () => { moved = true; next(); };
     speak(text, this.lang, est).then((ok) => {

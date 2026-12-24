@@ -6,6 +6,7 @@
 import * as store from '../store';
 import { LEGS } from '../content/legs';
 import { PAGES } from '../content/quests';
+import { questionsFor } from '../content/questions';
 import { speak, stopSpeaking, voicesFor, preferredVoice, setPreferredVoice, isFemale } from '../story/speech';
 import { parentOk } from './extras';
 import { clipCount, downloadAllClips } from '../story/clips';
@@ -16,6 +17,9 @@ const hm = (t: number) => new Date(t).toLocaleString('zh-CN', { timeZone: 'Europ
 
 export interface ParentCtx {
   cue: () => number;                     // current broom cue (-1 = start)
+  legIdx: () => number;                  // which leg (chapter) is on the map
+  setLeg: (k: number) => Promise<void>;  // put another leg on the map (broom at its start)
+  quiz: (chapter: number) => void;       // open a chapter's quiz
   placeAt: (i: number) => void;          // move broom without playing
   replay: (chapter: number) => void;     // play a chapter again, progress unchanged
   refresh: () => Promise<void>;          // re-read progress after a rollback
@@ -29,7 +33,7 @@ export async function openParent(ctx: ParentCtx) {
 async function render(ctx: ParentCtx) {
   const m = modal();
   m.hidden = false;
-  const leg = LEGS[0];
+  const leg = LEGS[ctx.legIdx()];
   const hist = await store.getHistory();
   const snaps = await store.getDaySnaps();
   const cur = ctx.cue();
@@ -43,6 +47,9 @@ async function render(ctx: ParentCtx) {
     <h2>👪 家长 · Eltern</h2>
     <div class="sub">这里的操作只改进度。照片、录音、画和笔记永远不会被删。</div>
 
+    <h3>🗺️ 哪一段路</h3>
+    <div class="p-chips">${LEGS.map((l, k) => `<button class="p-chip ${k === ctx.legIdx() ? 'on' : ''}" data-leg="${k}">${esc(l.title.zh.split('：')[1] ?? l.title.zh)}</button>`).join('')}</div>
+
     <h3>🧹 把小扫放到……</h3>
     <div class="p-list">${stops.map((s) => `<button class="p-row ${s.i === cur ? 'here' : ''}" data-place="${s.i}">${esc(s.t)}${s.i === cur ? ' <em>现在在这里</em>' : ''}</button>`).join('')}</div>
 
@@ -51,6 +58,9 @@ async function render(ctx: ParentCtx) {
       const has = LEGS.some((l) => l.chapter === Number(ch));
       return `<button class="p-chip" data-replay="${ch}" ${has ? '' : 'disabled'}>第${ch}章 ${esc(p.zh)}${has ? '' : '（旅行时加）'}</button>`;
     }).join('')}</div>
+
+    <h3>🎯 打开某一章的闯关题</h3>
+    <div class="p-chips">${[1, 2, 3, 4, 5, 6].filter((c) => questionsFor(c).length).map((c) => `<button class="p-chip" data-quiz="${c}">第${c}章（${questionsFor(c).length} 题）</button>`).join('')}</div>
 
     <h3>↩️ 撤销最近的操作</h3>
     ${hist.length ? `<div class="p-list">${hist.slice().reverse().slice(0, 25).map((h, k) => {
@@ -76,6 +86,8 @@ async function render(ctx: ParentCtx) {
     await store.kvSet('broomCue', i);
     close();
   });
+  m.querySelectorAll<HTMLButtonElement>('[data-leg]').forEach((b) => b.onclick = async () => { await ctx.setLeg(Number(b.dataset.leg)); render(ctx); });
+  m.querySelectorAll<HTMLButtonElement>('[data-quiz]').forEach((b) => b.onclick = () => { close(); ctx.quiz(Number(b.dataset.quiz)); });
   m.querySelectorAll<HTMLButtonElement>('[data-replay]').forEach((b) => b.onclick = () => { close(); ctx.replay(Number(b.dataset.replay)); });
   m.querySelectorAll<HTMLButtonElement>('[data-undo]').forEach((b) => b.onclick = async () => {
     await store.undoTo(Number(b.dataset.undo));

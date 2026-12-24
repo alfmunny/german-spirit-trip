@@ -300,6 +300,13 @@ export function initAsk(o: { lang: () => Lang; map: MapView; canvas: HTMLCanvasE
   // The tap that ends a long press must not also press the button.
   document.addEventListener('click', (e) => { if (fired) { fired = false; e.stopPropagation(); e.preventDefault(); } }, true);
 
+  // Quiz words and collection tiles ask through this event (quiz.ts, collection.ts).
+  window.addEventListener('besi:ask', (e) => {
+    const d = (e as CustomEvent<{ featureId: string; kind: string; text: Bi }>).detail;
+    e.preventDefault();
+    openAsk({ label: d.text, featureId: d.featureId, kind: d.kind === 'quiz' ? '答题里的一句话' : '收集册里的东西' });
+  });
+
   const flush = () => void flushQuestions();
   window.addEventListener('online', flush);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) flush(); });
