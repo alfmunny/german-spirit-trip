@@ -96,11 +96,13 @@ Fly.io 上的一台小机器（法兰克福 fra）
 2. **准备 Claude API key**：在 [Claude Console](https://platform.claude.com/) 建一个新 key，最好专门给这个 App 用。建议在 Console 里给这个工作区也设一个每月花费上限，双保险。
 3. **第一次部署**（在仓库根目录）：
    ```bash
-   fly launch --no-deploy --region fra          # 选一个 app 名字，它就是网址 <名字>.fly.dev
-   fly volumes create data --region fra --size 1
-   fly secrets set ANTHROPIC_API_KEY=...  FAMILY_PASSWORD=...  DAILY_AI_BUDGET_USD=2
-   # 以后做 S3b 时再加：ELEVENLABS_API_KEY=...  DAILY_TTS_CHARS=4000
-   fly deploy
+   export FLY_APP=<你起的名字>                    # 就是网址 <名字>.fly.dev；公开仓库里不写名字，每个新终端窗口都要先设
+   fly apps create "$FLY_APP"                    # 不用 fly launch：fly.toml 已经写好了
+   fly volumes create data --region fra --size 1 --yes
+   # 输入时不显示，也不会留在终端历史里：
+   read -rs "KEY?Claude API key: "; echo; read -rs "PW?家庭密码（至少 8 位）: "; echo
+   printf 'ANTHROPIC_API_KEY=%s\nFAMILY_PASSWORD=%s\nDAILY_AI_BUDGET_USD=2\n' "$KEY" "$PW" | fly secrets import --stage; unset KEY PW
+   fly deploy --ha=false
    ```
    以后每次改完：`fly deploy`。看日志：`fly logs`。
 4. **装到 iPad 上**：用 Safari 打开 `https://<名字>.fly.dev`，输入家庭密码，点分享 → “添加到主屏幕”。以后从主屏幕图标打开。**之后不要换网址**。

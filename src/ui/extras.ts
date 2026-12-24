@@ -11,6 +11,7 @@ import { FIGURES, REAL_PORTRAITS } from './portraits';
 import * as store from '../store';
 import { taleById } from '../content/tales';
 import { openTale, minutes } from './talePlayer';
+import { openAsk } from './ask';
 
 type Bi = { zh: string; de: string };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
@@ -69,7 +70,7 @@ function openCharacter(c: Character) {
       <div class="work"><button class="btn" data-work="${i}">🔊 ${esc(w.title.zh)}${w.year ? ` <small>${w.year}</small>` : ''}</button>
       ${w.tale && taleById(w.tale) ? `<button class="btn go" data-tale="${w.tale}">📖 听完整故事（约 ${Math.round(minutes(taleById(w.tale)!))} 分钟）</button>` : '<span class="soon">⏳ 完整故事快来了</span>'}
       <p>${esc(w.retelling.zh)}</p></div>`).join('') : ''}
-    <div class="row"><button class="btn" disabled title="需要服务器">🎤 问问他（等服务器装好）</button></div>
+    <div class="row"><button class="btn go" data-act="ask-him">🎤 问问小扫：他是谁？</button></div>
   </div>`;
   const fig = () => m.querySelector('.flip-front .figure');
   m.querySelector<HTMLButtonElement>('.card-close')!.onclick = () => { m.hidden = true; stopSpeaking(); };
@@ -78,6 +79,7 @@ function openCharacter(c: Character) {
   flipBtn.onclick = () => m.querySelector('#flip')!.classList.toggle('flipped');
   // Only offer the real likeness when the bundled image actually loads (never an empty frame).
   if (real) { const img = new Image(); img.onload = () => { flipBtn.hidden = false; }; img.src = real.file; }
+  m.querySelector<HTMLButtonElement>('[data-act=ask-him]')!.onclick = () => openAsk({ label: c.name, featureId: `person:${c.id}`, kind: '历史人物' });
   m.querySelector<HTMLButtonElement>('[data-act=life]')!.onclick = () => say(c.life, fig());
   m.querySelectorAll<HTMLButtonElement>('[data-tale]').forEach((b) => {
     b.onclick = () => { greetCancelled = true; stopSpeaking(); openTale(taleById(b.dataset.tale!)!); };

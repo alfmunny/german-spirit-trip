@@ -17,6 +17,7 @@ import { openParent, confirmDepart } from './ui/parent';
 import { onLongPress } from './ui/extras';
 import { playIntro, introSeen } from './ui/intro';
 import { ensureLogin } from './ui/login';
+import { initAsk, renderAskBlock } from './ui/ask';
 
 type Lang = 'zh' | 'de';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -107,6 +108,7 @@ async function boot() {
   { const c = await store.kvGet<number>('broomCue'); if (c != null && c >= 0) player.placeAt(c); }
   $('btn-intro').onclick = () => playIntro();
   $('btn-tour').onclick = () => { if (player.isPlaying) player.pause(); closeCard(); map.stopLeaf(); playTour(map, TOURS[0]); };
+  initAsk({ lang: () => lang, map, canvas: app.canvas, kindName: (k) => KIND_LABEL[k]?.[0] ?? '' });
   await ensureLogin();
   if (!(await introSeen())) playIntro();
   $('sub-prev').onclick = () => player.jump(player.cueIndex - 1);
@@ -149,6 +151,7 @@ async function boot() {
   async function openCard(f: MapFeature) {
     const card = $('card');
     card.hidden = false;
+    card.dataset.feature = f.id;
     const [kzh, kde] = KIND_LABEL[f.kind];
     const isState = f.kind === 'state';
     const st = isState ? (f.data as StateInfo) : null;
@@ -175,8 +178,7 @@ async function boot() {
       <h4>📷 照片 · Fotos</h4>
       <div class="photos" id="photos"></div>
       <h4>❓ 我的问题 · Meine Fragen</h4>
-      <ol class="qlist" id="qlist"></ol>
-      <div class="qadd"><input id="qinput" placeholder="${lang === 'zh' ? '写下一个问题…' : 'Eine Frage aufschreiben…'}" /><button class="btn" data-act="addq">＋</button></div>
+      <div id="ask-block"></div>
     `;
     card.querySelector<HTMLButtonElement>('.card-close')!.onclick = () => { map.select(null); closeCard(); };
     card.querySelectorAll<HTMLButtonElement>('[data-tale]').forEach((b) => {
@@ -218,17 +220,9 @@ async function boot() {
       map.refreshPoints();
       openCard(f);
     };
-    card.querySelector<HTMLButtonElement>('[data-act=addq]')!.onclick = async () => {
-      const input = $('qinput') as HTMLInputElement;
-      const text = input.value.trim();
-      if (!text) return;
-      await store.addQuestion({ featureId: f.id, text, time: Date.now() });
-      input.value = '';
-      renderQuestions(f.id);
-    };
     if (isState) wireCrestQuiz(st!, () => openCard(f));
     renderPhotos(f.id);
-    renderQuestions(f.id);
+    renderAskBlock($('ask-block'), { label: f.name, featureId: f.id, kind: kzh });
   }
 
   async function renderPhotos(fid: string) {
@@ -252,11 +246,6 @@ async function boot() {
       renderPhotos(fid);
     };
     box.appendChild(add);
-  }
-
-  async function renderQuestions(fid: string) {
-    const qs = (await store.getQuestions()).filter((q) => q.featureId === fid);
-    $('qlist').innerHTML = qs.length ? qs.map((q) => `<li>${esc(q.text)}</li>`).join('') : `<li style="opacity:.5;list-style:none;margin-left:-20px">还没有问题。看到什么好奇的，就写下来！</li>`;
   }
 
   function crestBlock(s: StateInfo) {
