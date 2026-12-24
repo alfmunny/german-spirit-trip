@@ -41,6 +41,7 @@ export interface Character {
   quotes?: { text: Bi; source: string }[];
   note?: string;          // for parents / content authors
   group?: 'writer' | 'composer' | 'ruler'; // default: writer / inventor; see PEOPLE_GROUPS
+  she?: true;                              // card says 她 instead of 他
   history?: string;                        // actor id in content/history.ts: "⏳ 在历史动画里看他"
   knows?: { id: string; how: Bi }[];       // "谁认识谁": people already on the characters page
   tune?: { title: Bi; notes: string; bpm: number };  // music-box clip (ui/musicBox.ts), typed from the score

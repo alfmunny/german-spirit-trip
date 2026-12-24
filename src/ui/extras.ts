@@ -72,6 +72,7 @@ window.addEventListener('besi:person', (e) => {
 
 export function openCharacter(c: Character) {
   const m = modal();
+  const ta = c.she ? '她' : '他';
   m.hidden = false;
   const real = REAL_PORTRAITS[c.id];
   m.innerHTML = `<div class="sheet person-sheet">
@@ -91,16 +92,16 @@ export function openCharacter(c: Character) {
     <h2>${esc(c.name.zh)} <small>${esc(c.name.de)} · ${esc(c.years)}</small></h2>
     <p class="role">${esc(c.role.zh)}</p>
     <div class="row"><button class="btn" data-act="life">🔊 简单听听</button>
-      ${c.lifeTale && taleById(c.lifeTale) ? `<button class="btn go" data-tale="${c.lifeTale}">📖 听他的一生（约 ${Math.round(minutes(taleById(c.lifeTale)!))} 分钟）</button>` : '<span class="soon">⏳ 完整的一生故事快来了</span>'}</div>
-    ${c.history ? `<div class="row"><button class="btn go" data-act="history">⏳ 在历史动画里看他</button></div>` : ''}
+      ${c.lifeTale && taleById(c.lifeTale) ? `<button class="btn go" data-tale="${c.lifeTale}">📖 听${ta}的一生（约 ${Math.round(minutes(taleById(c.lifeTale)!))} 分钟）</button>` : '<span class="soon">⏳ 完整的一生故事快来了</span>'}</div>
+    ${c.history ? `<div class="row"><button class="btn go" data-act="history">⏳ 在历史动画里看${ta}</button></div>` : ''}
     ${c.tune ? `<div class="row"><button class="btn go tune-btn" data-act="tune">🎵 听一小段：${esc(c.tune.title.zh)}</button></div>` : ''}
     <p class="life">${esc(c.life.zh)}</p>
-    ${c.works.length ? `<h4>${(PEOPLE_GROUPS.find((g) => g.id === (c.group ?? 'writer')) ?? PEOPLE_GROUPS[0]).works.zh}</h4>` + c.works.map((w, i) => `
+    ${c.works.length ? `<h4>${(PEOPLE_GROUPS.find((g) => g.id === (c.group ?? 'writer')) ?? PEOPLE_GROUPS[0]).works.zh.replace('他', ta)}</h4>` + c.works.map((w, i) => `
       <div class="work"><button class="btn" data-work="${i}">🔊 ${esc(w.title.zh)}${w.year ? ` <small>${w.year}</small>` : ''}</button>
       ${w.tale && taleById(w.tale) ? `<button class="btn go" data-tale="${w.tale}">📖 听完整故事（约 ${Math.round(minutes(taleById(w.tale)!))} 分钟）</button>` : c.group && c.group !== 'writer' ? '' : '<span class="soon">⏳ 完整故事快来了</span>'}
       ${c.group === 'composer' ? `<a class="btn apple-music" target="_blank" rel="noopener" href="${appleMusicUrl(c.name.de + ' ' + w.title.de)}">🎧 在 Apple Music 里听整首</a>` : ''}
       <p>${esc(w.retelling.zh)}</p></div>`).join('') : ''}
-    ${knowsOf(c).length ? `<h4>🤝 他认识的人</h4><div class="knows">${knowsOf(c).map((k) => { const o = CHARACTERS.find((x) => x.id === k.id)!; return `
+    ${knowsOf(c).length ? `<h4>🤝 ${ta}认识的人</h4><div class="knows">${knowsOf(c).map((k) => { const o = CHARACTERS.find((x) => x.id === k.id)!; return `
       <div class="know"><button class="know-who" data-person="${o.id}"><span class="know-fig">${figOf(o) ?? o.icon}</span><b>${esc(o.name.zh)}</b></button>
       <button class="know-how" data-how="${o.id}">${esc(k.how.zh)}</button></div>`; }).join('')}</div>` : ''}
     <div class="row"><button class="btn" disabled title="需要服务器">🎤 问问他（等服务器装好）</button></div>
