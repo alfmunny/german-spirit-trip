@@ -524,3 +524,5 @@ body:has(.games) #btn-ask, body:has(.games) #btn-notes { display: none; }
 #layers:has(.ly-list:not([hidden])) { z-index: 27; }
 /* Low screens: the four art buttons stand two by two, so they end above the round ask button. */
 @media (max-height: 1000px) { .hist .h-arts { display: grid; grid-template-columns: auto auto; } }
+/* A long caption needs a taller card: it never runs out of the frame. */
+.flip:has(.flip-back img) { width: 250px; height: 340px; }
