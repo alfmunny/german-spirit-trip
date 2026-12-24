@@ -409,3 +409,14 @@ label.btn { display: inline-flex; align-items: center; cursor: pointer; }
 .poem-st-btns { display: flex; gap: 8px; margin-top: 8px; }
 .poem-st-btns .p-chip { min-height: 48px; }
 .poem-src { font-size: 12px; opacity: 0.55; margin-top: 6px; }
+
+/* paper map prompts */
+.paper-layer { position: fixed; inset: 0; z-index: 35; background: rgba(40, 30, 10, 0.35); display: grid; place-items: center; }
+.paper-card { background: var(--paper); border-radius: 26px; box-shadow: var(--shadow); padding: 22px; width: min(520px, calc(100vw - 24px)); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.paper-ico { font-size: 64px; animation: pop 0.8s; }
+.paper-text { background: none; font-size: 19px; line-height: 1.55; display: flex; flex-direction: column; gap: 6px; }
+.paper-text small { font-size: 14px; opacity: 0.6; }
+.paper-btns { display: flex; gap: 10px; }
+.paper-btns .btn { min-height: 52px; min-width: 120px; }
+.paper-off { background: none; font-size: 12px; opacity: 0.5; min-height: 48px; }
+.quiz-paper { background: #fff1c2; border-radius: 12px; padding: 8px 12px; font-size: 15px; margin-bottom: 8px; }

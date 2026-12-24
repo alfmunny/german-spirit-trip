@@ -11,6 +11,7 @@ export interface Question {
   q: Bi;
   options: { t: Bi; ok?: true }[];
   explain: Bi;
+  paper?: true;          // answered by looking at the family's big paper map
 }
 
 export const QUESTIONS: Question[] = [
@@ -280,5 +281,48 @@ export const QUESTIONS: Question[] = [
     options: [{ t: T('是德国最大的足球场', 'es ist das größte in Deutschland'), ok: true }, { t: T('在水上', 'es schwimmt') }, { t: T('没有座位', 'es hat keine Sitze') }],
     explain: T('能坐 8 万多人。', 'Es hat Platz für über 80.000 Menschen.') },
 ];
+
+
+// Paper-map questions (12/24): the family has a laminated map of Germany. Only things any map
+// shows (directions, rivers, seas, mountains); questions about its drawings wait for a photo.
+const M = (id: string, chapter: number, q: Bi, options: { t: Bi; ok?: true }[], explain: Bi): Question => ({ id, chapter, q, options, explain, paper: true });
+QUESTIONS.push(
+  M('q:map:1a', 1, T('看大地图：找到慕尼黑和斯图加特。斯图加特在慕尼黑的哪一边？', 'Schau auf die große Karte: Wo liegt Stuttgart von München aus?'),
+    [{ t: T('西边', 'im Westen'), ok: true }, { t: T('东边', 'im Osten') }, { t: T('南边', 'im Süden') }],
+    T('斯图加特在慕尼黑的西边，偏北一点。今天我们一直往西开！', 'Stuttgart liegt westlich von München, etwas nördlich. Heute fahren wir nach Westen!')),
+  M('q:map:1b', 1, T('看大地图：用手指沿着多瑙河走一走。多瑙河往哪个方向流？', 'Fahr mit dem Finger die Donau entlang. In welche Richtung fließt sie?'),
+    [{ t: T('往东流', 'nach Osten'), ok: true }, { t: T('往西流', 'nach Westen') }, { t: T('往北流', 'nach Norden') }],
+    T('多瑙河从黑森林出发，一直往东流，流过很多国家，最后流进黑海。', 'Die Donau beginnt im Schwarzwald, fließt nach Osten durch viele Länder bis ins Schwarze Meer.')),
+  M('q:map:2a', 2, T('看大地图：多特蒙德在斯图加特的哪一边？', 'Schau auf die Karte: Wo liegt Dortmund von Stuttgart aus?'),
+    [{ t: T('北边', 'im Norden'), ok: true }, { t: T('南边', 'im Süden') }, { t: T('东边', 'im Osten') }],
+    T('多特蒙德在北边，所以今天我们要往北开很长的路。', 'Dortmund liegt im Norden. Heute fahren wir weit nach Norden.')),
+  M('q:map:2b', 2, T('看大地图：找到莱茵河。从美因茨顺着莱茵河往下游走，是往哪边？', 'Finde den Rhein. Von Mainz flussabwärts, in welche Richtung geht es?'),
+    [{ t: T('往北（偏西）', 'nach Norden (etwas Westen)'), ok: true }, { t: T('往南', 'nach Süden') }, { t: T('往东', 'nach Osten') }],
+    T('莱茵河从阿尔卑斯山流下来，一路往北，最后在荷兰流进北海。', 'Der Rhein kommt aus den Alpen, fließt nach Norden und in Holland in die Nordsee.')),
+  M('q:map:3a', 3, T('看大地图：汉诺威在多特蒙德的哪一边？', 'Schau auf die Karte: Wo liegt Hannover von Dortmund aus?'),
+    [{ t: T('东边', 'im Osten'), ok: true }, { t: T('西边', 'im Westen') }, { t: T('南边', 'im Süden') }],
+    T('汉诺威在多特蒙德的东边，偏北一点。', 'Hannover liegt östlich von Dortmund, etwas nördlich.')),
+  M('q:map:3b', 3, T('看大地图：德国的北边有几片海？', 'Schau auf die Karte: Wie viele Meere hat Deutschland im Norden?'),
+    [{ t: T('两片：北海和波罗的海', 'zwei: Nordsee und Ostsee'), ok: true }, { t: T('一片', 'eins') }, { t: T('一片也没有', 'keins') }],
+    T('左边是北海，右边是波罗的海，中间夹着石勒苏益格-荷尔斯泰因州。', 'Links die Nordsee, rechts die Ostsee, dazwischen Schleswig-Holstein.')),
+  M('q:map:4a', 4, T('看大地图：用手指量一量，布伦瑞克离汉诺威远吗？', 'Miss mit dem Finger: Ist Braunschweig weit von Hannover?'),
+    [{ t: T('很近，就在东边一点点', 'ganz nah, ein Stück östlich'), ok: true }, { t: T('很远，在最南边', 'sehr weit, ganz im Süden') }, { t: T('在大海里', 'im Meer') }],
+    T('布伦瑞克就在汉诺威东边，开车不到一个小时。', 'Braunschweig liegt gleich östlich von Hannover, keine Stunde mit dem Auto.')),
+  M('q:map:4b', 4, T('看大地图：找到哈茨山。它在布伦瑞克的哪一边？', 'Finde den Harz. Wo liegt er von Braunschweig aus?'),
+    [{ t: T('南边', 'im Süden'), ok: true }, { t: T('北边', 'im Norden') }, { t: T('西边很远的地方', 'weit im Westen') }],
+    T('哈茨山在布伦瑞克的南边，最高的山叫布罗肯山。', 'Der Harz liegt südlich von Braunschweig. Sein höchster Berg ist der Brocken.')),
+  M('q:map:5a', 5, T('看大地图：吕贝克在德国的哪里？', 'Schau auf die Karte: Wo in Deutschland liegt Lübeck?'),
+    [{ t: T('北边，靠着波罗的海', 'im Norden, an der Ostsee'), ok: true }, { t: T('南边，靠着大山', 'im Süden, an den Bergen') }, { t: T('正中间', 'genau in der Mitte') }],
+    T('吕贝克在北边，离波罗的海很近，以前是汉萨同盟的“女王”。', 'Lübeck liegt im Norden nah an der Ostsee und war die Königin der Hanse.')),
+  M('q:map:5b', 5, T('看大地图：从吕贝克去魏玛，我们往哪个方向开？', 'Von Lübeck nach Weimar: in welche Richtung fahren wir?'),
+    [{ t: T('往南', 'nach Süden'), ok: true }, { t: T('往北', 'nach Norden') }, { t: T('往西进大海', 'nach Westen ins Meer') }],
+    T('魏玛在吕贝克的南边，差不多在德国的正中间。', 'Weimar liegt südlich von Lübeck, fast in der Mitte Deutschlands.')),
+  M('q:map:6a', 6, T('看大地图：从魏玛回慕尼黑，我们往哪个方向开？', 'Von Weimar nach München: in welche Richtung fahren wir?'),
+    [{ t: T('往南', 'nach Süden'), ok: true }, { t: T('往北', 'nach Norden') }, { t: T('往东', 'nach Osten') }],
+    T('慕尼黑在德国的南边，我们一路往南，就回家啦！', 'München liegt im Süden. Wir fahren nach Süden und sind zu Hause!')),
+  M('q:map:6b', 6, T('看大地图：德国最南边高高的大山叫什么？', 'Wie heißen die hohen Berge ganz im Süden Deutschlands?'),
+    [{ t: T('阿尔卑斯山', 'die Alpen'), ok: true }, { t: T('哈茨山', 'der Harz') }, { t: T('那里没有山', 'dort gibt es keine Berge') }],
+    T('阿尔卑斯山在德国最南边，德国最高的山楚格峰就在那里。', 'Die Alpen liegen ganz im Süden. Dort ist die Zugspitze, Deutschlands höchster Berg.')),
+);
 
 export const questionsFor = (chapter: number) => QUESTIONS.filter((q) => q.chapter === chapter);
