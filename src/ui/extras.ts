@@ -155,6 +155,10 @@ export function onLongPress(el: HTMLElement, fn: () => void) {
 interface Find { method: 'photo' | 'parent' | 'spotted'; at: number }
 const getFinds = async () => (await store.kvGet<Record<string, Find>>('clueFinds')) ?? {};
 const getMoments = async () => (await store.kvGet<Record<string, Record<string, number>>>('moments')) ?? {};
+// Photo clues are checked by a parent (12/24 decision, no AI photo check in this round):
+// the photo waits in `cluePending` until a parent taps 找到了 (lights the clue) or 再找找.
+interface Pending { photoId: number; at: number }
+const getPending = async () => (await store.kvGet<Record<string, Pending>>('cluePending')) ?? {};
 const getDayPass = async () => (await store.kvGet<Record<string, number>>('dayPass')) ?? {};
 
 export async function pagesFromClues(): Promise<number[]> {
@@ -175,6 +179,7 @@ export async function openPlan(onPages: (p: number[]) => void, onFly: (placeId: 
   const m = modal();
   m.hidden = false;
   const finds = await getFinds();
+  const pending = await getPending();
   const dayPass = await getDayPass();
   const moments = await getMoments();
   const custom = await getCustom();
@@ -186,6 +191,7 @@ export async function openPlan(onPages: (p: number[]) => void, onFly: (placeId: 
     <button class="card-close" aria-label="关闭">✕</button>
     <h2>📅 旅行计划 · Reiseplan</h2>
     <div class="sub">⭐ ${stars} / ${TRIP.length}　每天找到一条线索就点亮一颗星。去不了也没关系：家长<b>长按</b>任何一格或线索，输入家长密码就算通过。</div>
+    ${Object.keys(pending).length ? `<button class="btn go review-btn" data-act="review">👀 ${Object.keys(pending).length} 张照片等爸爸妈妈看一眼（家长）</button>` : ''}
     ${TRIP.map((d) => {
       const clues = CLUES.filter((c) => c.date === d.date);
       return `<section class="day ${d.date === today ? 'today' : ''}">
@@ -195,7 +201,7 @@ export async function openPlan(onPages: (p: number[]) => void, onFly: (placeId: 
           <small>${esc(d.stay.zh)}</small>
           ${dayPass[d.date] ? '<em class="passed">家长放行</em>' : ''}
         </div>
-        ${clues.map((c) => clueRow(c, finds[c.id])).join('')}
+        ${clues.map((c) => clueRow(c, finds[c.id], !!pending[c.id])).join('')}
         <div class="moments" data-day="${d.date}"><span class="m-head">${d.date === '2026-12-24' ? '👫 朋友家试玩夜' : '👫 和朋友'}</span>${dayMoments(d.date).map((mo) => `<button class="moment ${moments[d.date]?.[mo.id] ? 'done' : ''}" data-id="${mo.id}" aria-label="${esc(mo.label.zh)}"><span class="mo-ico">${mo.icon}</span><span class="mo-t">${esc(mo.label.zh)}</span>${moments[d.date]?.[mo.id] ? '<span class="mo-ok">✓</span>' : ''}</button>`).join('')}<button class="moment add" aria-label="自己加一个任务"><span class="mo-ico">＋</span><span class="mo-t">自己加</span></button></div>
       </section>`;
     }).join('')}
@@ -239,6 +245,11 @@ export async function openPlan(onPages: (p: number[]) => void, onFly: (placeId: 
       };
     });
   });
+  const reviewBtn = m.querySelector<HTMLButtonElement>('[data-act=review]');
+  if (reviewBtn) reviewBtn.onclick = async () => {
+    if (!(await parentOk())) return;
+    await openReview(async () => { await refresh(); });
+  };
   m.querySelectorAll<HTMLElement>('.clue').forEach((el) => {
     const c = CLUES.find((x) => x.id === el.dataset.id)!;
     el.querySelector<HTMLButtonElement>('[data-act=hear]')!.onclick = () => say(c.clue);
@@ -247,10 +258,12 @@ export async function openPlan(onPages: (p: number[]) => void, onFly: (placeId: 
     if (input) input.onchange = async () => {
       const file = input.files?.[0];
       if (!file) return;
-      await store.addPhoto(c.place, file);
-      await setFind(c.id, { method: 'photo', at: Date.now() });
+      const photoId = await store.addPhoto(c.place, file);
+      const all = await getPending();
+      all[c.id] = { photoId, at: Date.now() };
+      await store.kvSet('cluePending', all);
       await refresh();
-      say(c.found);
+      say({ zh: '拍得真棒！小扫把照片收好了。等爸爸妈妈看一眼，线索就会亮起来！', de: 'Tolles Foto! Gleich schauen Mama oder Papa es sich an.' });
     };
     const seen = el.querySelector<HTMLButtonElement>('[data-act=seen]');
     if (seen) onLongPress(seen, async () => {
@@ -269,19 +282,79 @@ export async function openPlan(onPages: (p: number[]) => void, onFly: (placeId: 
   });
 }
 
-function clueRow(c: Clue, f?: Find) {
+// Parent review: every waiting photo large, 找到了 / 再找找 each, or all at once.
+async function openReview(onDone: () => Promise<void>) {
+  const pending = await getPending();
+  const ids = Object.keys(pending).filter((id) => CLUES.some((c) => c.id === id));
+  const layer = document.createElement('div');
+  layer.className = 'review-layer';
+  const urls: string[] = [];
+  const items = await Promise.all(ids.map(async (id) => {
+    const c = CLUES.find((x) => x.id === id)!;
+    const rec = await store.getPhoto(pending[id].photoId);
+    const url = rec ? URL.createObjectURL(rec.blob) : '';
+    if (url) urls.push(url);
+    return `<div class="review-item" data-id="${id}">
+      ${url ? `<img src="${url}" alt="">` : '<div class="review-missing">照片找不到了</div>'}
+      <div class="review-q"><b>${c.picture} 要找的：</b>${esc(c.lookFor.zh)}</div>
+      <div class="row"><button class="btn go" data-ok>✅ 找到了</button><button class="btn" data-no>🔍 再找找</button></div>
+    </div>`;
+  }));
+  layer.innerHTML = `<div class="sheet review-sheet">
+    <button class="card-close" aria-label="关闭">✕</button>
+    <h2>👀 家长看照片</h2>
+    ${ids.length > 1 ? '<button class="btn go" data-all>✅ 全部都找到了</button>' : ''}
+    ${items.join('') || '<p>没有等着看的照片。</p>'}
+  </div>`;
+  document.body.appendChild(layer);
+  const close = async () => { urls.forEach((u) => URL.revokeObjectURL(u)); layer.remove(); await onDone(); };
+  layer.querySelector<HTMLButtonElement>('.card-close')!.onclick = close;
+  const decide = async (id: string, ok: boolean) => {
+    const all = await getPending();
+    delete all[id];
+    await store.kvSet('cluePending', all);
+    const c = CLUES.find((x) => x.id === id)!;
+    if (ok) {
+      const f = await getFinds();
+      f[id] = { method: 'photo', at: Date.now() };
+      await store.kvSet('clueFinds', f);
+    }
+    layer.querySelector(`.review-item[data-id="${id}"]`)?.remove();
+    return c;
+  };
+  layer.querySelectorAll<HTMLElement>('.review-item').forEach((el) => {
+    el.querySelector<HTMLButtonElement>('[data-ok]')!.onclick = async () => {
+      const c = await decide(el.dataset.id!, true);
+      say(c.found);
+      if (!layer.querySelector('.review-item')) await close();
+    };
+    el.querySelector<HTMLButtonElement>('[data-no]')!.onclick = async () => {
+      const c = await decide(el.dataset.id!, false);
+      say({ zh: `差一点点！我们再找找：${c.clue.zh}`, de: `Fast! Suchen wir noch einmal: ${c.clue.de}` });
+      if (!layer.querySelector('.review-item')) await close();
+    };
+  });
+  const allBtn = layer.querySelector<HTMLButtonElement>('[data-all]');
+  if (allBtn) allBtn.onclick = async () => {
+    for (const id of ids) await decide(id, true);
+    say({ zh: '全部找到啦！线索一个一个亮起来了！', de: 'Alle gefunden! Die Hinweise leuchten auf!' });
+    await close();
+  };
+}
+
+function clueRow(c: Clue, f?: Find, waiting = false) {
   const done = !!f;
   const how = f ? (f.method === 'photo' ? '📷 拍到了' : f.method === 'spotted' ? '👀 看到了' : '🤝 家长放行（这次没去）') : '';
   return `<div class="clue ${done ? 'done' : ''}" data-id="${c.id}">
     <div class="clue-pic" title="家长长按放行">${c.picture}</div>
     <div class="clue-body">
-      <div class="clue-meta">${KIND[c.kind]}${c.bonus ? ' · ⭐ 额外' : ` · ${esc(PAGES[c.chapter]?.zh ?? '')}`}${done ? ` · <b>${how}</b>` : ''}</div>
+      <div class="clue-meta">${KIND[c.kind]}${c.bonus ? ' · ⭐ 额外' : ` · ${esc(PAGES[c.chapter]?.zh ?? '')}`}${done ? ` · <b>${how}</b>` : ''}${!done && waiting ? ' · <b class="waiting">⏳ 等爸爸妈妈看一眼</b>' : ''}</div>
       <div class="clue-text">${esc(c.clue.zh)}</div>
       ${c.checkOpen ? `<div class="clue-note">ℹ️ ${esc(c.checkOpen.zh)}</div>` : ''}
       <div class="row">
         <button class="btn" data-act="hear">🔊 听线索</button>
         <button class="btn" data-act="map">🗺️ 在地图上</button>
-        ${done ? '' : `<label class="btn go">📷 拍照<input type="file" accept="image/*" capture="environment" hidden></label>`}
+        ${done ? '' : `<label class="btn go">📷 ${waiting ? '再拍一张' : '拍照'}<input type="file" accept="image/*" capture="environment" hidden></label>`}
         ${!done && c.kind === 'car' ? `<button class="btn" data-act="seen" title="家长长按">👀 看到了（家长长按）</button>` : ''}
       </div>
     </div>

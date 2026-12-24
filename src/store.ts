@@ -41,7 +41,7 @@ const rawSet = (key: string, v: unknown) => tx('kv', 'readwrite', (s) => s.put(v
 // Progress keys are snapshotted before every change, so a parent can undo step by step
 // or go back to how a day started. Photos, recordings, drawings and notes are separate
 // and are never touched by a rollback.
-export const PROGRESS_KEYS = ['pages', 'pagePass', 'clueFinds', 'dayPass', 'moments', 'crests', 'visits', 'broomCue'] as const;
+export const PROGRESS_KEYS = ['pages', 'pagePass', 'clueFinds', 'dayPass', 'moments', 'crests', 'visits', 'broomCue', 'cluePending'] as const;
 const LABEL: Record<string, string> = {
   pages: '书页', pagePass: '家长放行书页', clueFinds: '线索', dayPass: '家长放行一天', moments: '和朋友任务',
   crests: '州徽', visits: '打卡', broomCue: '小扫的位置',
@@ -90,10 +90,11 @@ export async function restoreSnapshot(snap: Snapshot) {
   await rawSet('history', h.slice(-80));
 }
 
-export async function addPhoto(featureId: string, file: Blob): Promise<void> {
+export async function addPhoto(featureId: string, file: Blob): Promise<number> {
   const blob = await shrink(file, 1600);
-  await tx('photos', 'readwrite', (s) => s.add({ featureId, blob, time: Date.now() } as PhotoRec));
+  return (await tx('photos', 'readwrite', (s) => s.add({ featureId, blob, time: Date.now() } as PhotoRec))) as number;
 }
+export const getPhoto = (id: number) => tx<PhotoRec | undefined>('photos', 'readonly', (s) => s.get(id));
 export const photosFor = (featureId: string) =>
   tx<PhotoRec[]>('photos', 'readonly', (s) => s.index('featureId').getAll(featureId));
 export const allPhotoFeatureIds = async () => {

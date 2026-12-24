@@ -310,3 +310,11 @@ label.btn { display: inline-flex; align-items: center; cursor: pointer; }
 .tale-chapters .p-chip { flex: 0 0 auto; min-height: 48px; }
 .tale-chapters .p-chip.on { background: #ffd54f; font-weight: 700; }
 .soon { display: inline-flex; align-items: center; min-height: 48px; padding: 0 12px; border-radius: 12px; background: #fff3d6; color: #8a6d1f; font-size: 15px; }
+.review-btn { width: 100%; margin: 8px 0 12px; min-height: 56px; font-size: 17px; }
+.review-layer { position: fixed; inset: 0; z-index: 60; background: rgba(30, 24, 12, .55); display: flex; align-items: center; justify-content: center; }
+.review-sheet { max-width: 720px; width: 94vw; max-height: 92vh; overflow: auto; }
+.review-item { border-radius: 16px; background: #fffaf0; padding: 10px; margin: 10px 0; }
+.review-item img { width: 100%; max-height: 60vh; object-fit: contain; border-radius: 12px; background: #000; }
+.review-q { margin: 8px 0; font-size: 15px; }
+.review-missing { padding: 40px; text-align: center; opacity: .6; }
+.waiting { color: #b7791f; }

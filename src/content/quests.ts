@@ -50,6 +50,16 @@ export const PAGES: Record<number, Bi> = {
 };
 
 export const CLUES: Clue[] = [
+  // Trial evening 12/24 at the friends' home near München (Christmas Eve): bonus stars only,
+  // to try the photo → parent check → light-up flow before the real hunt starts.
+  { id: 'clue:trial:tree', chapter: 1, place: 'city:muenchen', kind: 'outdoor', picture: '🎄', date: '2026-12-24', bonus: true,
+    clue: T('今天是平安夜！找一棵亮着灯的圣诞树，和它拍一张照片吧。', 'Heute ist Heiligabend! Finde einen leuchtenden Weihnachtsbaum und mach ein Foto mit ihm.'),
+    lookFor: T('一棵圣诞树（有灯或装饰）', 'ein Weihnachtsbaum (mit Lichtern oder Schmuck)'),
+    found: T('好漂亮的圣诞树！在德国，人们平安夜在家里点亮圣诞树，一起唱歌、拆礼物。圣诞树这个习惯，就是从德国传到全世界的！', 'Was für ein schöner Baum! In Deutschland schmückt man an Heiligabend den Baum, singt und packt Geschenke aus. Der Weihnachtsbaum kommt aus Deutschland!') },
+  { id: 'clue:trial:star', chapter: 1, place: 'city:muenchen', kind: 'outdoor', picture: '⭐', date: '2026-12-24', bonus: true,
+    clue: T('找一颗星星！可以是圣诞树顶上的星星，窗户上的星星，或者天上的星星。', 'Finde einen Stern! Auf dem Weihnachtsbaum, am Fenster oder am Himmel.'),
+    lookFor: T('任何一颗星星（装饰、灯或天上的星）', 'irgendein Stern (Schmuck, Licht oder am Himmel)'),
+    found: T('找到星星啦！明天我们就出发，小扫每天都会给你点亮一颗星。', 'Stern gefunden! Morgen geht es los, und jeden Tag leuchtet ein neuer Stern.') },
   // Page 1 · Stuttgart 12/25 + Mainz 12/26 (no car museums: family's choice).
 // Stuttgart is completable without getting out: TV tower from the car + Gutenberg on 12/26.
   { id: 'clue:ch1:muenster', chapter: 1, place: 'poi:ulmer-muenster', kind: 'car', picture: '⛪', date: '2026-12-25',
