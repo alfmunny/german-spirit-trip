@@ -6,4 +6,5 @@
 data
 server/data
 docs
+public/audio
 *.db

@@ -536,3 +536,27 @@ body:has(.games) #btn-ask, body:has(.games) #btn-notes { display: none; }
 .card-close { min-width: 48px; min-height: 48px; }
 .ask-retry { min-height: 52px; align-self: center; }
 .ask-retry[hidden] { display: none; }
+
+/* Top bar: title = home menu, pages answer when tapped */
+#topbar .title { cursor: pointer; min-height: 48px; justify-content: center; }
+#topbar .title:active { transform: scale(0.97); }
+.page { min-width: 40px; min-height: 48px; cursor: pointer; }
+.page.turn { animation: page-turn 0.6s; }
+@keyframes page-turn { 0% { transform: perspective(200px) rotateY(0); } 50% { transform: perspective(200px) rotateY(-80deg); } 100% { transform: perspective(200px) rotateY(0); } }
+.tb-pop { position: fixed; top: 76px; left: 12px; right: 12px; margin: 0 auto; width: min(380px, calc(100vw - 24px)); background: var(--paper); border-radius: 20px; box-shadow: var(--shadow); padding: 14px; z-index: 12; animation: pop 0.3s; }
+@media (min-width: 701px) { .tb-pop { right: auto; margin: 0; } }
+.tb-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 18px; margin-bottom: 6px; }
+.tb-x { min-width: 48px; min-height: 48px; border: 0; background: none; font-size: 22px; cursor: pointer; }
+.tb-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; border: 0; border-radius: 14px; background: #fff8e6; margin: 4px 0; padding: 6px 12px; font-size: 18px; text-align: left; cursor: pointer; }
+.tb-item > span:first-child { font-size: 26px; }
+.tb-item small { display: block; font-size: 13px; opacity: 0.6; }
+.tb-pop p { margin: 6px 0; font-size: 17px; line-height: 1.5; cursor: pointer; }
+.tb-pop .tb-alt { font-size: 14px; opacity: 0.6; }
+.tb-clues { display: flex; align-items: center; gap: 10px; font-size: 30px; margin: 8px 0; }
+.tb-clue { filter: grayscale(1); opacity: 0.45; }
+.tb-clue.got { filter: none; opacity: 1; }
+.tb-clues small { font-size: 15px; opacity: 0.7; }
+.tb-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.tb-btns .btn { min-height: 48px; }
+/* The top bar menu lies above the round ask buttons. */
+.tb-pop { z-index: 27; }

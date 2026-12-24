@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-// Served from https://alfmunny.github.io/german-spirit-trip/
+// The server build sets BASE_PATH=/ (Dockerfile); `npm run dev` uses the path below.
 export default defineConfig({
   base: process.env.BASE_PATH ?? '/german-spirit-trip/',
   build: { chunkSizeWarningLimit: 1500 },

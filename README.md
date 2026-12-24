@@ -39,6 +39,6 @@ npm run map      # rebuild src/data/map.json from Natural Earth (downloads into 
 | `src/store.ts` | iPad 本地存储（IndexedDB）：打卡、照片、自己的问题、州徽 |
 | `scripts/build-map.mjs` | 从 Natural Earth 生成地图数据 |
 
-部署：合并到 `main` 后，GitHub Actions 自动发布到 GitHub Pages（仓库 Settings → Pages → Source 选 “GitHub Actions”）。
+部署：合并到 `main` 后，GitHub Actions 自动测试并部署到 Fly.io（`.github/workflows/deploy.yml`）。旁白录音不在仓库里：在 Mac 上生成后运行 `npm run audio:upload` 传到服务器的存储盘。
 
 地图数据：[Natural Earth](https://www.naturalearthdata.com/)（公共领域）。

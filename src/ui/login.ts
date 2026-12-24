@@ -3,8 +3,8 @@
 // are never touched here.
 import { ApiError, api, getToken, login } from '../api';
 
-// Our own server always serves the app from "/". The GitHub Pages copy and `npm run dev` live
-// under another path: no family server and no family data there, so there is nothing to unlock.
+// Our own server always serves the app from "/". `npm run dev` lives under another path:
+// no family data there, so there is nothing to unlock.
 const GATED = import.meta.env.BASE_URL === '/';
 
 const MSG: Record<string, string> = {

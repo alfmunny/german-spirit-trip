@@ -1,0 +1,53 @@
+# Every update of main is tested and deployed to Fly.io.
+# Secrets: FLY_API_TOKEN (deploy token), FLY_APP (app name). The Claude key and the family
+# password are only on Fly, never here.
+name: Test and deploy to Fly.io
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fly-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      - run: npm run build
+        env:
+          BASE_PATH: /
+      - run: npm --prefix server ci
+      - run: npm --prefix server test
+      - uses: superfly/flyctl-actions/setup-flyctl@fc53c09e1bc3be6f54706524e3b82c4f462f77be # 1.5
+      - run: flyctl deploy --remote-only --ha=false
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          FLY_APP: ${{ secrets.FLY_APP }}
+      - name: Is the live app healthy?
+        env:
+          FLY_APP: ${{ secrets.FLY_APP }}
+        run: |
+          for i in $(seq 1 12); do
+            if curl -fsS -m 10 "https://$FLY_APP.fly.dev/api/health" | grep -q '"ok":true'; then echo "healthy"; exit 0; fi
+            sleep 5
+          done
+          echo "The live app does not answer /api/health"; exit 1

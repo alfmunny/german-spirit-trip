@@ -171,5 +171,5 @@ server/data/
 /data/app.db*
 /data/photos/
 
-# Generated narration (scripts/tts/build.ts) — shipped by fly deploy, not committed
+# Generated narration (scripts/tts) — uploaded with `npm run audio:upload`, not committed
 public/audio/
