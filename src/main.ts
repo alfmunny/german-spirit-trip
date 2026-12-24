@@ -29,6 +29,7 @@ import type { Animal } from './content/animals';
 import { ANIMAL_SVG } from './ui/animalFigures';
 import './ui/animals.css';
 import { openGames } from './games/hub';
+import { setupTopbar } from './ui/topbar';
 
 type Lang = 'zh' | 'de';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -182,6 +183,18 @@ async function boot() {
   });
   addLayerAction({ icon: '🎬', zh: '动物短片', de: 'Tierfilm', run: () => window.dispatchEvent(new Event('besi:animals')) });
   $('btn-history').onclick = () => window.dispatchEvent(new Event('besi:history'));
+  // Top bar: the title is a home button with a small menu; the five pages answer when tapped.
+  setupTopbar({
+    map, lang: () => lang, pages: allPages, broomAt: () => player.broomAt, playIntro: () => void playIntro(),
+    closeAll: () => {
+      if (player.isPlaying) player.pause();
+      activeTour()?.stop(); map.stopLeaf(); stopSpeaking();
+      document.querySelector<HTMLButtonElement>('[data-h=close]')?.click();
+      document.querySelectorAll<HTMLButtonElement>('.card-close').forEach((b) => { if (b.offsetParent) b.click(); });
+      $('modal').hidden = true; closeCard();
+    },
+    showEnding: (n) => { const g = LEGS.find((l) => l.chapter === n && !l.noPage); if (g) showFinale(g.finale, n); },
+  });
   if (!(await introSeen())) playIntro();
   $('sub-prev').onclick = () => player.jump(player.cueIndex - 1);
   $('sub-next').onclick = () => player.jump(player.cueIndex + 1);

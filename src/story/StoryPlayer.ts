@@ -17,6 +17,8 @@ export interface PlayerEvents {
  */
 export class StoryPlayer {
   private broom: Container;
+  /** Where the broom is now (world position), for "fly back to Besi". */
+  get broomAt(): [number, number] { return [this.broom.x, this.broom.y]; }
   private sparkles: { g: Graphics; t: number; vx: number; vy: number }[] = [];
   private pts: number[] = [];
   private t = 0;                 // broom position 0..1 along the leg
