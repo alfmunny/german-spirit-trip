@@ -149,7 +149,7 @@ export const ART_STEPS: HistoryStep[] = [
     text: T('莱茵河边种葡萄，人们用大木头机器压葡萄汁。古腾堡的印刷机，就很像这种机器！', 'Am Rhein wächst Wein, und die Trauben presste man mit großen Holzpressen. Gutenbergs Druckerpresse arbeitete ganz ähnlich!') },
   { ch: 1, year: ab(1495), cam: [7.2, 45, 16, 50.6], glow: ['mountain:alpen'], towns: ['nuernberg', 'venedig'], actors: [{ id: 'duerer', path: ['nuernberg', 'augsburg', [11.4, 47.26], [11.12, 46.07], 'venedig'], delay: 0.4 }],
     lights: [lamp('picture', 'nuernberg', '丢勒的画', 'Dürers Bilder', 3)], links: [link('picture', 'venedig', 'nuernberg', 4.4)],
-    text: T('纽伦堡的丢勒翻过阿尔卑斯山，去威尼斯看新的画。路上的大山和小城，他也画了下来。', 'Albrecht Dürer aus Nürnberg wanderte über die Alpen nach Venedig, um neue Bilder zu sehen. Unterwegs malte er Berge und Städtchen.') },
+    text: T('纽伦堡的丢勒翻过阿尔卑斯山去看新的画，大概一直走到了威尼斯。路上的大山和小城，他也画了下来。', 'Albrecht Dürer aus Nürnberg reiste über die Alpen, um neue Bilder zu sehen, wohl bis nach Venedig. Unterwegs malte er Berge und Städtchen.') },
   { ch: 1, year: Y(1498), cam: [6.4, 48.2, 13, 51.3], towns: ['mainz', 'nuernberg'], actors: [{ id: 'duerer', path: ['nuernberg'] }],
     fx: [{ kind: 'emoji', e: '🖼️', at: [9.8, 50.4], delay: 2.6 }, { kind: 'emoji', e: '🐇', at: [12.3, 49.6], delay: 3.2 }, { kind: 'emoji', e: '🖼️', at: [9.6, 48.8], delay: 2.9 }],
     links: [link('word', 'mainz', 'nuernberg', 0.8)],
