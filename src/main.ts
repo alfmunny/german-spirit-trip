@@ -21,7 +21,10 @@ import { playTour, activeTour } from './ui/tourPlayer';
 import { openParent, confirmDepart } from './ui/parent';
 import { onLongPress } from './ui/extras';
 import { playIntro, introSeen } from './ui/intro';
-import { addLayerAction, mountLayers } from './ui/layers';
+import { addLayerAction, mountLayers, showLayer } from './ui/layers';
+import type { Animal } from './content/animals';
+import { ANIMAL_SVG } from './ui/animalFigures';
+import './ui/animals.css';
 import { openGames } from './games/hub';
 import { ensureLogin } from './ui/login';
 import { initAsk, renderAskBlock } from './ui/ask';
@@ -36,9 +39,9 @@ let lang: Lang = 'zh';
 let crests: Record<string, store.CrestRec> = {};
 const KIND_LABEL: Record<string, [string, string]> = {
   state: ['联邦州', 'Bundesland'], river: ['河流', 'Fluss'], canal: ['运河', 'Kanal'], road: ['高速公路', 'Autobahn'], mountain: ['山脉', 'Gebirge'],
-  peak: ['山峰', 'Berg'], city: ['城市', 'Stadt'], poi: ['地点', 'Ort'], confluence: ['两河相遇', 'Mündung'],
+  peak: ['山峰', 'Berg'], city: ['城市', 'Stadt'], poi: ['地点', 'Ort'], confluence: ['两河相遇', 'Mündung'], animal: ['动物', 'Tier'],
 };
-const KIND_ICON: Record<string, string> = { state: '🗺️', river: '🌊', canal: '🚢', road: '🛣️', mountain: '⛰️', peak: '🏔️', city: '🏙️', poi: '📍', confluence: '💧' };
+const KIND_ICON: Record<string, string> = { state: '🗺️', river: '🌊', canal: '🚢', road: '🛣️', mountain: '⛰️', peak: '🏔️', city: '🏙️', poi: '📍', confluence: '💧', animal: '🐾' };
 
 async function boot() {
   const app = new Application();
@@ -157,12 +160,27 @@ async function boot() {
   $('btn-intro').onclick = () => playIntro();
   $('btn-tour').onclick = () => { if (player.isPlaying) player.pause(); closeCard(); map.stopLeaf(); playTour(map, TOURS[0]); };
   // The past is a layer on this same map (also opened by the layer panel through this event).
-  window.addEventListener('besi:history', async () => {
+  // detail.actor starts at that person's first moment, detail.back runs after closing (character cards).
+  const openPast = (film: 'history' | 'arts') => async (e: Event) => {
     if (player.isPlaying) player.pause();
     activeTour()?.stop(); closeCard(); map.stopLeaf(); map.select(null);
-    (await import('./ui/historyFilm')).openHistoryFilm(map, lang, () => closeCard());
-  });
+    const d = (e as CustomEvent<{ actor?: string; back?: () => void } | null>).detail ?? {};
+    const { openHistoryFilm, FILMS } = await import('./ui/historyFilm');
+    openHistoryFilm(map, lang, () => closeCard(), FILMS[film], { actor: d.actor, onClose: d.back });
+  };
+  window.addEventListener('besi:history', openPast('history'));
+  window.addEventListener('besi:arts', openPast('arts'));
   addLayerAction({ icon: '⏳', zh: '德国历史', de: 'Geschichte', run: () => window.dispatchEvent(new Event('besi:history')) });
+  addLayerAction({ icon: '🎨', zh: '艺术史', de: 'Künste', run: () => window.dispatchEvent(new Event('besi:arts')) });
+  // Animals: a layer of the map, and a film that flies from animal to animal.
+  window.addEventListener('besi:animals', async () => {
+    if (player.isPlaying) player.pause();
+    activeTour()?.stop(); closeCard(); map.stopLeaf(); map.select(null);
+    const [{ openHistoryFilm }, { ANIMAL_FILM }] = await Promise.all([import('./ui/historyFilm'), import('./content/animalFilm')]);
+    showLayer('animal');
+    openHistoryFilm(map, lang, () => closeCard(), ANIMAL_FILM);
+  });
+  addLayerAction({ icon: '🎬', zh: '动物短片', de: 'Tierfilm', run: () => window.dispatchEvent(new Event('besi:animals')) });
   $('btn-history').onclick = () => window.dispatchEvent(new Event('besi:history'));
   initAsk({ lang: () => lang, map, canvas: app.canvas, kindName: (k) => KIND_LABEL[k]?.[0] ?? '' });
   initDiary({ map, lang: () => lang });
@@ -232,10 +250,12 @@ async function boot() {
         </div>
       </div>
       ${talesFor(f.id).map((t) => `<button class="tale-btn" data-tale="${t.id}"><span class="tb-ico">📖</span><span><b>听完整故事</b><br>${esc(t.title.zh)} · ${esc(t.title.de)}</span></button>`).join('')}
+      ${f.kind === 'animal' ? animalBlock(f.data as Animal) : ''}
       ${f.kind === 'river' ? riverFlowBlock(f.id.slice(6)) : ''}
       ${f.facts ? `<div class="card-facts"><div data-say="zh">${esc(f.facts.zh)}</div><div class="de" data-say="de">${esc(f.facts.de)}</div></div>` : ''}
       <div class="row">
         <button class="btn" data-act="read">🔊 ${lang === 'zh' ? '朗读' : 'Vorlesen'}</button>
+        ${f.kind === 'animal' ? `<button class="btn ${visited ? 'done' : 'go'}" data-act="visit">${visited ? '✅ 看见过啦 · Gesehen' : '👀 我看见它了！'}</button><button class="btn" data-act="film">🎬 动物短片</button>` : ''}
         ${f.kind === 'poi' || f.kind === 'city' || f.kind === 'peak'
           ? `<button class="btn ${visited ? 'done' : 'go'}" data-act="visit">${visited ? '✅ 来过啦 · Waren hier' : '📍 我们到了！打卡'}</button>` : ''}
       </div>
@@ -277,11 +297,13 @@ async function boot() {
       speak(t, l, Math.max(2, t.length / (l === 'zh' ? 4.2 : 14)));
       el.classList.add('saying'); setTimeout(() => el.classList.remove('saying'), 1500);
     };
+    const filmBtn = card.querySelector<HTMLButtonElement>('[data-act=film]');
+    if (filmBtn) filmBtn.onclick = () => window.dispatchEvent(new Event('besi:animals'));
     const visitBtn = card.querySelector<HTMLButtonElement>('[data-act=visit]');
     if (visitBtn) visitBtn.onclick = async () => {
       const on = !map.visited.has(f.id);
       await store.setVisit(f.id, on);
-      if (on) { map.visited.add(f.id); map.highlight(f.id); toast(`✨ 打卡成功：${f.name.zh}`); } else map.visited.delete(f.id);
+      if (on) { map.visited.add(f.id); map.highlight(f.id); toast(f.kind === 'animal' ? `👀 找到${f.name.zh}啦！` : `✨ 打卡成功：${f.name.zh}`); } else map.visited.delete(f.id);
       map.refreshPoints();
       openCard(f);
     };
@@ -423,6 +445,12 @@ function showFinale(t: { zh: string; de: string }, chapter?: number) {
 function renderPages(got: number[]) {
   const names = ['发明', '力量', '童话', '好奇', '诗乐'];
   $('pages').innerHTML = names.map((n, i) => `<div class="page ${got.includes(i + 1) ? 'got' : ''}" title="${n}之页">${got.includes(i + 1) ? '📜' : i + 1}</div>`).join('');
+}
+
+/** An animal's card: big picture, where it lives, its story, and what it does now in winter. */
+function animalBlock(a: Animal) {
+  const row = (icon: string, t: { zh: string; de: string }) => `<div class="an-row"><span>${icon}</span><div><div data-say="zh">${esc(t.zh)}</div><div class="de" data-say="de">${esc(t.de)}</div></div></div>`;
+  return `<div class="an-pic">${ANIMAL_SVG[a.id]}</div>${row(a.tale ? '✨' : '🏠', a.home)}${row('📖', a.story)}${a.winter ? row('❄️', a.winter) : ''}`;
 }
 
 let toastTimer = 0;

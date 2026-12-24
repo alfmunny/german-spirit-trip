@@ -5,7 +5,9 @@ import { openQuiz, getQuizDone } from './quiz';
 // the iPhone tracker need the server (see docs/ARCHITECTURE.md 1.7, 8.6).
 import { momentsFor, type Moment } from '../content/moments';
 import { openMoment, addCustomMoment, getCustom } from './momentPanel';
-import { CHARACTERS, type Character } from '../content/characters';
+import { CHARACTERS, PEOPLE_GROUPS, type Character } from '../content/characters';
+import { HISTORY_FIGURES } from './historyFigures';
+import { ART_FIGURES } from './artFigures';
 import { CLUES, PAGES, PAGE_NEEDS, type Clue } from '../content/quests';
 import { TRIP } from '../content/trip';
 import { speak, stopSpeaking } from '../story/speech';
@@ -32,6 +34,8 @@ async function say(t: Bi, figure?: Element | null) {
 }
 
 // ---------- characters ----------
+/** The drawing for a person: writers and composers in portraits.ts, history people in historyFigures.ts. */
+const figOf = (c: Character): string | undefined => FIGURES[c.id] ?? (c.history ? HISTORY_FIGURES[c.history] : c.arts ? ART_FIGURES[c.arts] : undefined);
 export function openCharacters() {
   const m = modal();
   m.hidden = false;
@@ -39,11 +43,11 @@ export function openCharacters() {
     <button class="card-close" aria-label="关闭">✕</button>
     <h2>👥 故事里的人 · Personen</h2>
     <div class="sub">点一个人，听他的故事。</div>
-    ${[['writer', '✍️ 作家和发明家 · Dichter und Erfinder'], ['composer', '🎵 音乐家 · Musiker']].map(([g, title]) => `
-      <h3 class="people-group">${title}</h3>
-      <div class="people-grid">${CHARACTERS.filter((c) => (c.group ?? 'writer') === g).map((c) => `
+    ${PEOPLE_GROUPS.filter((g) => CHARACTERS.some((c) => (c.group ?? 'writer') === g.id)).map((g) => `
+      <h3 class="people-group">${g.title.zh} · ${g.title.de}</h3>
+      <div class="people-grid">${CHARACTERS.filter((c) => (c.group ?? 'writer') === g.id).map((c) => `
       <button class="person-cell" data-id="${c.id}">
-        <div class="person-fig">${FIGURES[c.id] ?? `<span class="person-icon">${c.icon}</span>`}</div>
+        <div class="person-fig">${figOf(c) ?? `<span class="person-icon">${c.icon}</span>`}</div>
         <b>${esc(c.name.zh)}</b><small>${esc(c.name.de)}</small></button>`).join('')}</div>`).join('')}</div>`;
   m.querySelector<HTMLButtonElement>('.card-close')!.onclick = () => { m.hidden = true; stopSpeaking(); };
   m.onclick = (e) => { if (e.target === m) { m.hidden = true; stopSpeaking(); } };
@@ -62,15 +66,23 @@ function knowsOf(c: Character) {
   return out;
 }
 
-function openCharacter(c: Character) {
+// The history film's "🃏 他的卡牌" opens a person's card here.
+window.addEventListener('besi:person', (e) => {
+  const c = CHARACTERS.find((x) => x.id === (e as CustomEvent<{ id: string }>).detail?.id);
+  if (c) openCharacter(c);
+});
+
+export function openCharacter(c: Character) {
   const m = modal();
+  const ta = c.she ? '她' : '他';
+  m.hidden = false;
   const real = REAL_PORTRAITS[c.id];
   m.innerHTML = `<div class="sheet person-sheet">
     <button class="card-close" aria-label="关闭">✕</button>
     <button class="btn back" aria-label="返回">‹ 所有人</button>
     <div class="flip" id="flip">
       <div class="flip-inner">
-        <div class="flip-front">${FIGURES[c.id] ?? `<span class="person-icon big">${c.icon}</span>`}</div>
+        <div class="flip-front">${figOf(c) ?? `<span class="person-icon big">${c.icon}</span>`}</div>
         <div class="flip-back">
           <div class="real-frame">${real ? `<img src="${real.file}" alt="" onerror="this.remove()"/><span>🖼️</span>` : '<span>🖼️</span>'}</div>
           <p>${real ? esc(real.caption.zh) : '真实画像还没加进来。'}</p>
@@ -82,16 +94,18 @@ function openCharacter(c: Character) {
     <h2>${esc(c.name.zh)} <small>${esc(c.name.de)} · ${esc(c.years)}</small></h2>
     <p class="role">${esc(c.role.zh)}</p>
     <div class="row"><button class="btn" data-act="life">🔊 简单听听</button>
-      ${c.lifeTale && taleById(c.lifeTale) ? `<button class="btn go" data-tale="${c.lifeTale}">📖 听他的一生（约 ${Math.round(minutes(taleById(c.lifeTale)!))} 分钟）</button>` : '<span class="soon">⏳ 完整的一生故事快来了</span>'}</div>
+      ${c.lifeTale && taleById(c.lifeTale) ? `<button class="btn go" data-tale="${c.lifeTale}">📖 听${ta}的一生（约 ${Math.round(minutes(taleById(c.lifeTale)!))} 分钟）</button>` : c.arts ? '' : '<span class="soon">⏳ 完整的一生故事快来了</span>'}</div>
+    ${c.history ? `<div class="row"><button class="btn go" data-act="history">⏳ 在历史动画里看${ta}</button></div>` : ''}
+    ${c.arts ? `<div class="row"><button class="btn go" data-act="arts">🎨 在艺术史动画里看${ta}</button></div>` : ''}
     ${c.tune ? `<div class="row"><button class="btn go tune-btn" data-act="tune">🎵 听一小段：${esc(c.tune.title.zh)}</button></div>` : ''}
     <p class="life">${esc(c.life.zh)}</p>
-    ${c.works.length ? `<h4>${c.group === 'composer' ? '🎵 他的音乐' : '📚 他的作品（儿童版）'}</h4>` + c.works.map((w, i) => `
+    ${c.works.length ? `<h4>${(PEOPLE_GROUPS.find((g) => g.id === (c.group ?? 'writer')) ?? PEOPLE_GROUPS[0]).works.zh.replace('他', ta)}</h4>` + c.works.map((w, i) => `
       <div class="work"><button class="btn" data-work="${i}">🔊 ${esc(w.title.zh)}${w.year ? ` <small>${w.year}</small>` : ''}</button>
-      ${w.tale && taleById(w.tale) ? `<button class="btn go" data-tale="${w.tale}">📖 听完整故事（约 ${Math.round(minutes(taleById(w.tale)!))} 分钟）</button>` : c.group === 'composer' ? '' : '<span class="soon">⏳ 完整故事快来了</span>'}
+      ${w.tale && taleById(w.tale) ? `<button class="btn go" data-tale="${w.tale}">📖 听完整故事（约 ${Math.round(minutes(taleById(w.tale)!))} 分钟）</button>` : c.arts || (c.group && c.group !== 'writer') ? '' : '<span class="soon">⏳ 完整故事快来了</span>'}
       ${c.group === 'composer' ? `<a class="btn apple-music" target="_blank" rel="noopener" href="${appleMusicUrl(c.name.de + ' ' + w.title.de)}">🎧 在 Apple Music 里听整首</a>` : ''}
       <p>${esc(w.retelling.zh)}</p></div>`).join('') : ''}
-    ${knowsOf(c).length ? `<h4>🤝 他认识的人</h4><div class="knows">${knowsOf(c).map((k) => { const o = CHARACTERS.find((x) => x.id === k.id)!; return `
-      <div class="know"><button class="know-who" data-person="${o.id}"><span class="know-fig">${FIGURES[o.id] ?? o.icon}</span><b>${esc(o.name.zh)}</b></button>
+    ${knowsOf(c).length ? `<h4>🤝 ${ta}认识的人</h4><div class="knows">${knowsOf(c).map((k) => { const o = CHARACTERS.find((x) => x.id === k.id)!; return `
+      <div class="know"><button class="know-who" data-person="${o.id}"><span class="know-fig">${figOf(o) ?? o.icon}</span><b>${esc(o.name.zh)}</b></button>
       <button class="know-how" data-how="${o.id}">${esc(k.how.zh)}</button></div>`; }).join('')}</div>` : ''}
     <div class="row"><button class="btn go" data-act="ask-him">🎤 问问小扫：他是谁？</button></div>
   </div>`;
@@ -104,6 +118,14 @@ function openCharacter(c: Character) {
   if (real) { const img = new Image(); img.onload = () => { flipBtn.hidden = false; }; img.src = real.file; }
   m.querySelector<HTMLButtonElement>('[data-act=ask-him]')!.onclick = () => openAsk({ label: c.name, featureId: `person:${c.id}`, kind: '历史人物' });
   m.querySelector<HTMLButtonElement>('[data-act=life]')!.onclick = () => say(c.life, fig());
+  // Opens the film at this person's first moment; closing the film brings this card back.
+  for (const [act, event, actor] of [['history', 'besi:history', c.history], ['arts', 'besi:arts', c.arts]] as const) {
+    const filmBtn = m.querySelector<HTMLButtonElement>(`[data-act=${act}]`);
+    if (filmBtn) filmBtn.onclick = () => {
+      m.hidden = true; stopSpeaking(); stopMusic();
+      window.dispatchEvent(new CustomEvent(event, { detail: { actor, back: () => openCharacter(c) } }));
+    };
+  }
   const tuneBtn = m.querySelector<HTMLButtonElement>('[data-act=tune]');
   if (tuneBtn && c.tune) tuneBtn.onclick = async () => {
     const f = fig(); f?.classList.add('speaking');

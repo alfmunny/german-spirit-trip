@@ -17,6 +17,12 @@ const PATCH_GROUPS = 25;
 /** One coloured piece. p = how much of it is painted (0..1), dir = crayon direction in degrees,
  *  child = coloured by the child, so it lies on top of the white waiting pieces. */
 export interface Piece { region: string; color: string; p: number; dir: number; alpha: number; child?: boolean }
+/** A small lamp for a work of art. on = how bright (0..1), pop = age in seconds; slot = its corner around the town. */
+export interface Lamp { x: number; y: number; slot: number; color: number; on: number; pop: number }
+/** A line from one place to another; p = how much of it is drawn, strong = belongs to this moment. */
+export interface Link { a: [number, number]; b: [number, number]; color: number; p: number; on: number; strong: boolean }
+export const LAMP_OFFSET = 11;   // px on screen
+export const SLOTS: [number, number][] = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
 export interface Moment {
   paper: number;                      // 0 = today's map, 1 = blank paper over today's states
   pieces: Piece[];
@@ -24,7 +30,10 @@ export interface Moment {
   hints: string[];                    // pieces waiting to be coloured
   trails: [number, number][][];       // dotted ways behind walking people
   front: [number, number][] | null;   // the trenches
-  now: number;                        // ms, only for the breathing edge of the hints
+  now: number;                        // ms, only for things that breathe or travel
+  areas?: { pts: [number, number][]; color: string; p: number }[];   // soft patches, fading in with p
+  lamps?: Lamp[];
+  links?: Link[];
 }
 
 const pointIn = (r: number[], x: number, y: number) => {
@@ -96,7 +105,12 @@ export class HistoryLayer {
   private patchEdge = new Graphics();
   private patchEdgeAt = 0;
   private hints = new Container();
+  private areas = new Graphics();
   private marks = new Graphics();
+  private oldLinks = new Graphics();
+  private oldLinksSig = '';
+  private freshLinks = new Graphics();
+  private lamps = new Graphics();
   private crayons: Text[] = [];
   private nodes = new Map<string, Node>();
   private hintNodes = new Map<string, { box: Container; edge: Graphics; at: number }>();
@@ -111,8 +125,8 @@ export class HistoryLayer {
     for (const poly of (mapData as unknown as { germany: number[][][][] }).germany) this.paper.poly(projectLine(poly[0])).fill(NEIGHBOUR);
     const rivers = new Graphics();
     for (const r of Object.values(DATA.rivers)) rivers.poly(r, false).stroke({ width: 5, color: RIVER, alpha: 0.8, cap: 'round', join: 'round' });
-    this.under.addChild(extra, this.paper, this.pieces, this.patchBox, this.hints, this.coloured, rivers);
-    this.over.addChild(this.marks);
+    this.under.addChild(extra, this.paper, this.pieces, this.patchBox, this.hints, this.coloured, this.areas, rivers);
+    this.over.addChild(this.marks, this.oldLinks, this.freshLinks, this.lamps);
     for (const c of [this.under, this.over]) c.eventMode = 'none';
     map.historyLayers.under.addChild(this.under);
     map.historyLayers.over.addChild(this.over);
@@ -189,13 +203,60 @@ export class HistoryLayer {
     this.drawPatches(m.patches.p, m.patches.alpha, bucket);
     this.drawHints(m.hints, m.now, bucket);
 
+    this.areas.clear();
+    for (const a of m.areas ?? []) {
+      // Through the middles of the sides, with the corners as handles: a smooth blob.
+      const n = a.pts.length, mid = (k: number): [number, number] => [(a.pts[k % n][0] + a.pts[(k + 1) % n][0]) / 2, (a.pts[k % n][1] + a.pts[(k + 1) % n][1]) / 2];
+      this.areas.moveTo(...mid(0));
+      for (let k = 1; k <= n; k++) this.areas.quadraticCurveTo(...a.pts[k % n], ...mid(k));
+      this.areas.closePath().fill({ color: a.color, alpha: 0.42 * a.p }).stroke({ width: 3 / s, color: a.color, alpha: 0.85 * a.p });
+    }
     const g = this.marks.clear();
     for (const way of m.trails) dots(way, 11 / s, (x, y) => g.circle(x, y, 3 / s));
     if (m.trails.length) g.fill({ color: 0x7a3020, alpha: 0.85 });
+    this.drawLamps(m.lamps ?? [], m.links ?? [], m.now, s, bucket);
     if (m.front && m.front.length > 1) {
       g.poly(m.front.flat(), false).stroke({ width: 11 / s, color: 0x6d5233, cap: 'round', join: 'round' });
       dots(m.front, 13 / s, (x, y) => g.circle(x, y, 2.6 / s));
       g.fill(0xd9c39a);
+    }
+  }
+
+  /** Lamps and lines of the film about the arts. */
+  private drawLamps(lamps: Lamp[], links: Link[], now: number, s: number, bucket: number) {
+    const old = links.filter((l) => !l.strong), sig = old.map((l) => `${l.a}${l.b}${l.color}`).join() + bucket;
+    if (sig !== this.oldLinksSig) {
+      this.oldLinksSig = sig;
+      this.oldLinks.clear();
+      for (const l of old) this.oldLinks.poly(arc(l.a, l.b, 1), false).stroke({ width: 2.6 / bucket, color: l.color, cap: 'round', join: 'round' });
+    }
+    this.oldLinks.alpha = 0.32 * (old[0]?.on ?? 1);
+    const f = this.freshLinks.clear();
+    for (const l of links) {
+      if (!l.strong || l.p <= 0) continue;
+      const pts = arc(l.a, l.b, l.p);
+      f.poly(pts, false).stroke({ width: 9 / s, color: 0xffffff, alpha: 0.75 * l.on, cap: 'round', join: 'round' });
+      f.poly(pts, false).stroke({ width: 5 / s, color: l.color, alpha: l.on, cap: 'round', join: 'round' });
+      // Sparks run from the giver to the receiver.
+      const n = pts.length / 2 - 1;
+      for (let k = 0; k < 3; k++) {
+        const at = (((now / 1600 + k / 3) % 1) * n), i = Math.floor(at), q = at - i;
+        const x = pts[i * 2] + (pts[Math.min(n, i + 1) * 2] - pts[i * 2]) * q, y = pts[i * 2 + 1] + (pts[Math.min(n, i + 1) * 2 + 1] - pts[i * 2 + 1]) * q;
+        f.circle(x, y, 5.5 / s).fill({ color: 0xfff3b0, alpha: l.on }).stroke({ width: 1.6 / s, color: l.color, alpha: l.on });
+      }
+    }
+    const g = this.lamps.clear();
+    for (const l of lamps) {
+      const [dx, dy] = SLOTS[l.slot], x = l.x + (dx * LAMP_OFFSET) / s, y = l.y + (dy * LAMP_OFFSET) / s;
+      const grow = Math.min(1, l.pop / 0.4), burst = l.pop < 1.4 ? l.pop / 1.4 : 1;
+      if (grow <= 0) continue;
+      const breathe = 1 + 0.08 * Math.sin(now / 500 + l.x);
+      if (l.on > 0.25) {
+        g.circle(x, y, (34 * breathe) / s).fill({ color: 0xffe9a0, alpha: 0.22 * l.on * grow });
+        g.circle(x, y, (20 * breathe) / s).fill({ color: 0xffdf70, alpha: 0.42 * l.on * grow });
+      }
+      if (burst < 1) g.circle(x, y, (12 + 46 * burst) / s).stroke({ width: 4 / s, color: 0xf4b400, alpha: 1 - burst });
+      g.circle(x, y, (9.5 * (grow + 0.5 * Math.sin(Math.PI * grow))) / s).fill(mix(0x9a948a, l.color, l.on)).stroke({ width: 2.2 / s, color: mix(0xcfc9bd, 0xffffff, l.on) });
     }
   }
 
@@ -260,3 +321,16 @@ function dots(pts: [number, number][], gap: number, put: (x: number, y: number) 
     next -= len;
   }
 }
+
+/** The first part (p) of a gently bent line from a to b. */
+function arc(a: [number, number], b: [number, number], p: number): number[] {
+  const dx = b[0] - a[0], dy = b[1] - a[1], side = dx >= 0 ? 1 : -1;   // always bends upwards
+  const cx = (a[0] + b[0]) / 2 + dy * 0.22 * side, cy = (a[1] + b[1]) / 2 - dx * 0.22 * side;
+  const pts: number[] = [], n = 24;
+  for (let i = 0; i <= n; i++) {
+    const t = (i / n) * p, u = 1 - t;
+    pts.push(u * u * a[0] + 2 * u * t * cx + t * t * b[0], u * u * a[1] + 2 * u * t * cy + t * t * b[1]);
+  }
+  return pts;
+}
+const mix = (a: number, b: number, t: number) => [16, 8, 0].reduce((c, sh) => c | (Math.round(((a >> sh) & 255) + (((b >> sh) & 255) - ((a >> sh) & 255)) * t) << sh), 0);

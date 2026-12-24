@@ -1,4 +1,4 @@
-import { Application, Container, Graphics, Text, type TextStyleOptions } from 'pixi.js';
+import { Application, Container, Graphics, Sprite, Text, Texture, type TextStyleOptions } from 'pixi.js';
 import { Viewport } from 'pixi-viewport';
 import mapData from '../data/map.json';
 import { CITIES, MOUNTAINS, POIS, RIVER_INFO, STATES } from '../content/geo';
@@ -9,15 +9,19 @@ import { project, projectLine, WORLD_H, WORLD_W } from './projection';
 import { RIVER_FLOW, downstream } from '../content/rivers';
 import { CANALS } from '../content/canals';
 import { ROADS } from '../content/roads';
+import { ANIMALS, type Animal } from '../content/animals';
+import { ANIMAL_SVG } from '../ui/animalFigures';
 import roadLines from '../data/roads.json';
 
 // ---------- feature registry ----------
 
 /** What the "图层" button can show or hide (user, 12/24: too much on the map at once). */
-export type LayerKey = 'river' | 'canal' | 'road' | 'mountain' | 'poi';
-export const LAYER_OF: Partial<Record<Kind, LayerKey>> = { river: 'river', confluence: 'river', canal: 'canal', road: 'road', mountain: 'mountain', peak: 'mountain', poi: 'poi' };
+export type LayerKey = 'river' | 'canal' | 'road' | 'mountain' | 'poi' | 'animal';
+/** Layers that stay hidden until the family switches them on. */
+export const OFF_AT_FIRST: LayerKey[] = ['canal', 'road', 'animal'];
+export const LAYER_OF: Partial<Record<Kind, LayerKey>> = { river: 'river', confluence: 'river', canal: 'canal', road: 'road', mountain: 'mountain', peak: 'mountain', poi: 'poi', animal: 'animal' };
 
-export type Kind = 'state' | 'river' | 'mountain' | 'peak' | 'city' | 'poi' | 'confluence' | 'canal' | 'road';
+export type Kind = 'state' | 'river' | 'mountain' | 'peak' | 'city' | 'poi' | 'confluence' | 'canal' | 'road' | 'animal';
 export interface MapFeature {
   id: string;            // 'river:donau'
   kind: Kind;
@@ -165,6 +169,7 @@ export class MapView {
     this.litGfx = this.layers.lit.addChild(new Graphics());
     this.routeGfx = this.layers.route.addChild(new Graphics());
     this.drawPlaces();
+    this.drawAnimals();
 
     this.fit();
     vp.on('zoomed', () => this.onZoom());
@@ -223,15 +228,16 @@ export class MapView {
   }
 
   /** Layers switched off by the family. Lit (story) and selected things still show. */
-  hiddenLayers = new Set<LayerKey>(['canal', 'road']);
+  hiddenLayers = new Set<LayerKey>(OFF_AT_FIRST);
   setHiddenLayers(h: Iterable<LayerKey>) {
     this.hiddenLayers = new Set(h);
+    if (!this.hiddenLayers.has('animal')) this.loadAnimals();
     this.onZoom(true);
   }
   private off(kind: Kind) {
     const k = LAYER_OF[kind];
     // The past has no motorways or canals, but always its rivers.
-    if (this.past && (k === 'canal' || k === 'road' || k === 'river')) return k !== 'river';
+    if (this.past && (k === 'canal' || k === 'road' || k === 'river' || k === 'animal')) return k !== 'river';
     return !!k && this.hiddenLayers.has(k);
   }
   private isOff(id?: string) { const f = id ? this.features.get(id) : undefined; return !!f && this.off(f.kind) && !this.lit.has(f.id) && this.selected !== f.id; }
@@ -462,6 +468,68 @@ export class MapView {
     }
   }
 
+  // ---------- animals (12/24) ----------
+  private animalSprites = new Map<string, Sprite>();
+  private homeGfx!: Graphics;
+  private drawAnimals() {
+    this.homeGfx = this.layers.states.addChild(new Graphics());
+    for (const a of ANIMALS) {
+      const [x, y] = project(a.at);
+      const f: MapFeature = { id: 'animal:' + a.id, kind: 'animal', name: a.name, icon: '🐾', at: [x, y], data: a };
+      this.features.set(f.id, f);
+      const node = new Container();
+      node.position.set(x, y);
+      const disc = node.addChild(new Graphics());
+      disc.label = 'disc';
+      const pic = node.addChild(new Sprite(Texture.EMPTY));
+      pic.anchor.set(0.5);
+      this.animalSprites.set(a.id, pic);
+      const badge = node.addChild(new Text({ text: '📷', style: { fontSize: 26, fontFamily: FONT }, resolution: 2 }));
+      badge.label = 'badge';
+      badge.scale.set(0.5);
+      badge.position.set(12, -26);
+      badge.visible = false;
+      node.label = '36';
+      this.layers.places.addChild(node);
+      this.pointNodes.set(f.id, node);
+      this.addLabel(f.id, a.name, x, y, { fontSize: 11, fill: 0x4a6b2f, fontWeight: '600' }, a.level === 1 ? 1.0 : 1.5, undefined, 0, 23);
+    }
+  }
+  /** The pictures are only made when the family first wants to see animals. */
+  private animalsLoaded = false;
+  private loadAnimals() {
+    if (this.animalsLoaded) return;
+    this.animalsLoaded = true;
+    for (const [id, pic] of this.animalSprites) {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = 264; c.height = 220;
+        c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+        const t = Texture.from(c);
+        t.source.autoGenerateMipmaps = true;
+        t.source.scaleMode = 'linear';
+        t.source.update();
+        pic.texture = t;
+        pic.scale.set(39 / c.width);
+      };
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(ANIMAL_SVG[id]);
+    }
+  }
+  /** Where the selected animal lives: soft patches in its colour. */
+  private drawHome() {
+    const g = this.homeGfx.clear(), f = this.selected ? this.features.get(this.selected) : undefined;
+    if (f?.kind !== 'animal') return;
+    const a = f.data as Animal;
+    for (const ring of a.areas ?? []) {
+      const p = ring.map((q) => project(q)), n = p.length;
+      const mid = (k: number): [number, number] => [(p[k % n][0] + p[(k + 1) % n][0]) / 2, (p[k % n][1] + p[(k + 1) % n][1]) / 2];
+      g.moveTo(...mid(0));
+      for (let k = 1; k <= n; k++) g.quadraticCurveTo(...p[k % n], ...mid(k));
+      g.closePath().fill({ color: a.color, alpha: 0.5 }).stroke({ width: 3 / this.viewport.scale.x, color: a.color });
+    }
+  }
+
   private addPoint(f: MapFeature, size: number) {
     const node = new Container();
     node.position.set(...f.at!);
@@ -526,7 +594,7 @@ export class MapView {
       l.text.position.set(l.x + l.ox * k, l.y + l.oy * k);
       const forced = l.feature && (this.lit.has(l.feature) || this.selected === l.feature);
       l.text.visible = !!forced || (!this.isOff(l.feature) && z >= l.minZ && (l.maxZ === undefined || z <= l.maxZ));
-      if (this.past && !this.keptInPast(l.feature)) l.text.visible = false;
+      if (this.past && !this.keptInPast(l.feature) && !(l.feature && this.lit.has(l.feature))) l.text.visible = false;
     }
     for (const [id, node] of this.pointNodes) {
       const f = this.features.get(id)!;
@@ -546,6 +614,9 @@ export class MapView {
         const t = f.kind === 'peak' ? 2.0 : [0, 1.0, 1.5, 2.3][this.tierOf(id)];
         const show = this.lit.has(id) || this.visited.has(id) || this.selected === id || z >= t;
         node.visible = show;
+        this.stylePoint(id, node);
+      } else if (f.kind === 'animal') {
+        node.visible = this.lit.has(id) || this.visited.has(id) || this.selected === id || z >= ((f.data as Animal).level === 1 ? 0 : 1.5);
         this.stylePoint(id, node);
       } else if (f.kind === 'city') {
         const rank = (f.data as { rank: number }).rank;
@@ -613,7 +684,7 @@ export class MapView {
         continue;
       }
       const forced = this.lit.has(id) || this.visited.has(id) || this.selected === id;
-      const rank = (forced ? 1000 : 0) + (f.kind === 'poi' ? 400 - this.tierOf(id) * 100 + (this.tales.has(id) ? 20 : 0) : f.kind === 'peak' ? 50 : 40);
+      const rank = (forced ? 1000 : 0) + (f.kind === 'poi' ? 400 - this.tierOf(id) * 100 + (this.tales.has(id) ? 20 : 0) : f.kind === 'animal' ? 520 - (f.data as Animal).level * 40 : f.kind === 'peak' ? 50 : 40);
       items.push({ id, node, rank, r: Number(node.label) * 0.62 * m, fixed: f.kind !== 'poi' });
     }
     items.sort((a, b) => b.rank - a.rank);
@@ -654,6 +725,7 @@ export class MapView {
     const f = this.features.get(id);
     if (f?.kind === 'city') r = [0, 100, 80, 60][(f.data as { rank: number }).rank] ?? 60;
     else if (f?.kind === 'poi') r = this.tales.has(id) ? 58 : 50;
+    else if (f?.kind === 'animal') r = 59;
     else if (f?.kind === 'river') r = 35;
     else if (f?.kind === 'canal') r = 33;
     else if (f?.kind === 'road') r = 34;
@@ -726,7 +798,7 @@ export class MapView {
     disc.clear();
     disc.circle(0, 0, size * 0.62).fill({ color: done ? 0xffffff : 0xdedede, alpha: 0.92 })
       .stroke({ width: this.visited.has(id) ? 3.5 : 2, color: this.visited.has(id) ? COLORS.gold : this.selected === id ? COLORS.gold : 0x9a8a70 });
-    (node.children[1] as Text).alpha = done ? 1 : 0.45;
+    node.children[1].alpha = done ? 1 : 0.45;
     badge.visible = this.withPhotos.has(id);
   }
 
@@ -754,6 +826,7 @@ export class MapView {
   }
 
   private redrawLit() {
+    this.drawHome();
     const g = this.litGfx;
     const s = this.viewport.scale.x;
     g.clear();
