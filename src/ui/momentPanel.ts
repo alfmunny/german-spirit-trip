@@ -7,6 +7,7 @@
 import * as store from '../store';
 import type { Moment } from '../content/moments';
 import { speak, stopSpeaking } from '../story/speech';
+import { confirmDelete, announceDeleted, trashBtn } from './confirmDelete';
 
 export interface MomentNote { text?: string; voices: { blob: Blob; at: number }[]; drawings: { blob: Blob; at: number }[] }
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
@@ -65,10 +66,30 @@ export function openMoment(date: string, mo: Moment, opts: { onUntick: () => Pro
       const photos = await store.photosFor(photoKey);
       const u = (b: Blob) => { const x = URL.createObjectURL(b); urls.push(x); return x; };
       $('.mo-items').innerHTML = [
-        ...photos.map((p) => `<img src="${u(p.blob)}" alt="照片">`),
-        ...(n?.drawings ?? []).map((d) => `<img class="drawing" src="${u(d.blob)}" alt="画">`),
-        ...(n?.voices ?? []).map((v, i) => `<button class="mo-voice" data-v="${i}">▶️ 录音 ${i + 1}</button>`),
+        ...photos.map((p) => `<span class="del-tile"><img src="${u(p.blob)}" alt="照片">${trashBtn(`data-dp="${p.id}"`)}</span>`),
+        ...(n?.drawings ?? []).map((d, i) => `<span class="del-tile"><img class="drawing" src="${u(d.blob)}" alt="画">${trashBtn(`data-dd="${i}"`)}</span>`),
+        ...(n?.voices ?? []).map((v, i) => `<span class="del-tile voice-tile"><button class="mo-voice" data-v="${i}">▶️ 录音 ${i + 1}</button>${trashBtn(`data-dv="${i}"`, 'inline')}</span>`),
       ].join('');
+      // Delete, always after a confirmation (photos, drawings, recordings).
+      layer.querySelectorAll<HTMLButtonElement>('[data-dp]').forEach((b) => b.onclick = async () => {
+        const id = Number(b.dataset.dp);
+        if (!(await confirmDelete({ zh: '这张照片', de: 'Dieses Foto' }, b.previousElementSibling?.outerHTML))) return;
+        await store.deletePhoto(id); announceDeleted('photo', { id, featureId: photoKey }); renderItems();
+      });
+      layer.querySelectorAll<HTMLButtonElement>('[data-dd]').forEach((b) => b.onclick = async () => {
+        const i = Number(b.dataset.dd);
+        if (!(await confirmDelete({ zh: '这张画', de: 'Dieses Bild' }, b.previousElementSibling?.outerHTML))) return;
+        const at = n!.drawings[i].at;
+        await saveNote(date, mo.id, (x) => { x.drawings = x.drawings.filter((d) => d.at !== at); });
+        announceDeleted('drawing', { key: keyOf(date, mo.id), at }); renderItems();
+      });
+      layer.querySelectorAll<HTMLButtonElement>('[data-dv]').forEach((b) => b.onclick = async () => {
+        const i = Number(b.dataset.dv);
+        if (!(await confirmDelete({ zh: `录音 ${i + 1}`, de: `Aufnahme ${i + 1}` }))) return;
+        const at = n!.voices[i].at;
+        await saveNote(date, mo.id, (x) => { x.voices = x.voices.filter((v) => v.at !== at); });
+        announceDeleted('voice', { key: keyOf(date, mo.id), at }); renderItems();
+      });
       layer.querySelectorAll<HTMLButtonElement>('.mo-voice').forEach((b) => b.onclick = () => {
         const v = n!.voices[Number(b.dataset.v)];
         stopSpeaking();
