@@ -154,4 +154,18 @@ export function speak(text: string, lang: 'zh' | 'de', estimateSec: number): Pro
   });
 }
 
+/** A greeting in another language, if the device has a voice for it (iPads have most of them). */
+export async function sayHello(word: string, tag: string) {
+  stopSpeaking();
+  if (!synth || muted) return;
+  await voicesReady();
+  const base = tag.slice(0, 2);
+  const v = voices.find((x) => x.lang.replace('_', '-') === tag) ?? voices.find((x) => x.lang.startsWith(base) && !NOVELTY.test(`${x.name} ${x.voiceURI}`));
+  if (!v) { console.warn(`[speech] no ${tag} voice on this device`); return; }
+  await new Promise((r) => setTimeout(r, 120));
+  const u = new SpeechSynthesisUtterance(word);
+  u.lang = v.lang; u.voice = v; u.rate = 0.85;
+  synth.speak(u);
+}
+
 export function stopSpeaking() { interruptCurrent?.(); try { synth?.cancel(); audioEl?.pause(); } catch { /* ignore */ } }

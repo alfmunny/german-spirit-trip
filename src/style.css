@@ -450,3 +450,10 @@ label.btn { display: inline-flex; align-items: center; cursor: pointer; }
 .know-how { flex: 1; text-align: left; background: #f8f1e1; border-radius: 14px; padding: 10px 12px; font-size: 16px; line-height: 1.5; min-height: 48px; }
 
 .apple-music{display:inline-flex;align-items:center;min-height:48px;margin:6px 0;text-decoration:none;background:#fc3c44;color:#fff;border-radius:24px;padding:0 18px;font-weight:600}
+
+/* neighbouring countries */
+.flag-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.flag-btn { min-height: 48px; padding: 6px 12px; border-radius: 14px; background: #f1e9d6; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; }
+.flag-btn span { font-size: 24px; }
+.go-btn { min-height: 52px; text-align: left; } .go-btn small { display: block; font-size: 12px; opacity: .65; }
+.sea-btn { background: #dff0fa; }

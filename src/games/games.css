@@ -68,7 +68,7 @@
 /* map layers button */
 #layers { position: fixed; left: 12px; top: calc(env(safe-area-inset-top, 0px) + 84px); z-index: 5; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .ly-main { width: 56px; height: 56px; border-radius: 18px; background: var(--paper); font-size: 26px; box-shadow: var(--shadow); }
-.ly-list { background: var(--paper); border-radius: 20px; box-shadow: var(--shadow); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.ly-list { max-height: calc(100dvh - 250px); overflow-y: auto; touch-action: pan-y; background: var(--paper); border-radius: 20px; box-shadow: var(--shadow); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
 .ly { display: flex; align-items: center; gap: 10px; min-height: 56px; min-width: 180px; padding: 4px 12px; border-radius: 14px; background: #f1e9d6; text-align: left; opacity: .6; }
 .ly.on { opacity: 1; background: #fff6d2; box-shadow: inset 0 0 0 2px var(--gold); }
 .ly > span:nth-child(2) { flex: 1; }

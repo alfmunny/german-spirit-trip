@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "map": "node scripts/build-map.mjs",
     "roads": "tsx scripts/build-roads.mjs",
+    "map:europe": "node scripts/build-europe.mjs",
     "map:history": "node scripts/build-history.mjs",
     "tts": "tsx scripts/tts/build.ts",
     "tts:mac": "tsx scripts/tts/say.ts"
