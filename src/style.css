@@ -166,9 +166,16 @@ label.btn { display: inline-flex; align-items: center; cursor: pointer; }
 .pin-dots { font-size: 26px; letter-spacing: 8px; margin: 8px 0 12px; }
 .pin-keys { display: grid; grid-template-columns: repeat(3, 64px); gap: 10px; }
 .pin-keys button { height: 64px; border-radius: 16px; background: #f1e9d6; font-size: 24px; }
-#controls { flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 24px); }
-#controls button { white-space: nowrap; }
-@media (max-width: 900px) { #controls button { padding: 0 12px; font-size: 16px; } }
+/* One row, always. If it doesn't fit, chips drop their words (icons stay, ≥ 48 px), then the row scrolls sideways. */
+#controls { flex-wrap: nowrap; justify-content: flex-start; max-width: calc(100vw - 24px); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; gap: 8px; }
+#controls::-webkit-scrollbar { display: none; }
+#controls button { white-space: nowrap; flex: 0 0 auto; min-width: 52px; padding: 0 14px; }
+#controls.compact button { padding: 0 12px; font-size: 16px; }
+#controls.compact .txt { display: none; }
+#controls.compact button.primary { padding: 0 16px; }
+/* The subtitle and side card always sit above the toolbar, whatever its height (set from main.ts). */
+#subtitle { bottom: calc(var(--safe-b) + 24px + var(--ctrl-h, 68px)); }
+#card { bottom: calc(var(--safe-b) + 24px + var(--ctrl-h, 68px)); }
 
 /* ---- full stories (📖) ---- */
 .tale-btn { display: flex; align-items: center; gap: 12px; width: 100%; margin: 12px 0 4px; padding: 12px 14px; min-height: 64px; border-radius: 18px; background: linear-gradient(135deg, #fff3c4, #f9dd84); box-shadow: inset 0 0 0 2px var(--gold); text-align: left; font-size: 15px; line-height: 1.35; }
