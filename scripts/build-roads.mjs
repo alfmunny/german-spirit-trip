@@ -90,6 +90,13 @@ for (const r of ROADS) {
   }
   // no there-and-back spikes at a via point that lies beside the road
   for (let i = 1; i < pts.length - 1;) { if (key(pts[i - 1]) === key(pts[i + 1])) { pts.splice(i, 2); i = Math.max(1, i - 1); } else i++; }
+  // … and no short stubs into a town: a sharp turn back within 8 km is cut off
+  pts = simplify(pts, 0.004);
+  for (let i = 1; i < pts.length - 1;) {
+    const [a, b, c] = [pts[i - 1], pts[i], pts[i + 1]], u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]];
+    const cos = (u[0] * v[0] * 0.4 + u[1] * v[1]) / (Math.hypot(u[0] * 0.63, u[1]) * Math.hypot(v[0] * 0.63, v[1]) || 1);
+    if (cos < -0.15 && Math.min(km(a, b), km(b, c)) < 8) { pts.splice(i, 1); i = Math.max(1, i - 1); } else i++;
+  }
   out[r.id] = simplify(pts, 0.004).map(([x, y]) => [Math.round(x * 1e4) / 1e4, Math.round(y * 1e4) / 1e4]);
   let L = 0; for (let i = 1; i < out[r.id].length; i++) L += km(out[r.id][i - 1], out[r.id][i]);
   console.log(r.no, out[r.id].length, 'points', Math.round(L), 'km');

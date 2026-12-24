@@ -3,6 +3,11 @@
 import { getGames, change, addPoints, total, stopIndex, PLAYERS, STOPS, type GameData, type PlayerId } from './points';
 import { T, esc, sfx, type GameDef } from './kit';
 import { DRIFT } from './drift';
+import { DRIVE } from './drive';
+import { WATER } from './water';
+import { PUZZLE } from './puzzle';
+import { MEMORY } from './memory';
+import { MUSIC } from './music';
 import type { Bi } from '../content/types';
 import { speak, stopSpeaking } from '../story/speech';
 import { estimate, openTale } from '../ui/talePlayer';
@@ -11,7 +16,7 @@ import { announceTrophies } from '../ui/collection';
 import { parentOk } from '../ui/extras';
 import './games.css';
 
-export const GAMES: GameDef[] = [DRIFT];
+export const GAMES: GameDef[] = [DRIFT, DRIVE, WATER, PUZZLE, MEMORY, MUSIC];
 
 export interface HubCtx { lang: () => 'zh' | 'de'; onOpen?: () => void; onClose?: () => void }
 
