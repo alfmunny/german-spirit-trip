@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "map": "node scripts/build-map.mjs",
+    "roads": "tsx scripts/build-roads.mjs",
     "tts": "tsx scripts/tts/build.ts"
   },
   "dependencies": {

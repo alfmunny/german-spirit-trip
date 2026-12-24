@@ -21,6 +21,8 @@ import { playTour, activeTour } from './ui/tourPlayer';
 import { openParent, confirmDepart } from './ui/parent';
 import { onLongPress } from './ui/extras';
 import { playIntro, introSeen } from './ui/intro';
+import { mountLayers } from './ui/layers';
+import { openGames } from './games/hub';
 
 type Lang = 'zh' | 'de';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -29,10 +31,10 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 let lang: Lang = 'zh';
 let crests: Record<string, store.CrestRec> = {};
 const KIND_LABEL: Record<string, [string, string]> = {
-  state: ['联邦州', 'Bundesland'], river: ['河流', 'Fluss'], mountain: ['山脉', 'Gebirge'],
+  state: ['联邦州', 'Bundesland'], river: ['河流', 'Fluss'], canal: ['运河', 'Kanal'], road: ['高速公路', 'Autobahn'], mountain: ['山脉', 'Gebirge'],
   peak: ['山峰', 'Berg'], city: ['城市', 'Stadt'], poi: ['地点', 'Ort'], confluence: ['两河相遇', 'Mündung'],
 };
-const KIND_ICON: Record<string, string> = { state: '🗺️', river: '🌊', mountain: '⛰️', peak: '🏔️', city: '🏙️', poi: '📍', confluence: '💧' };
+const KIND_ICON: Record<string, string> = { state: '🗺️', river: '🌊', canal: '🚢', road: '🛣️', mountain: '⛰️', peak: '🏔️', city: '🏙️', poi: '📍', confluence: '💧' };
 
 async function boot() {
   const app = new Application();
@@ -165,6 +167,10 @@ async function boot() {
   const pauseStory = () => { if (player.isPlaying) player.pause(); return false; };
   $('btn-crests').onclick = () => pauseStory() || openCrestBook();
   $('btn-collection').onclick = () => pauseStory() || openCollection({ pages: allPages, openCrests: openCrestBook, lang: () => lang });
+  // Games cover the whole screen, so the map underneath can rest.
+  $('btn-games').onclick = () => { if (player.isPlaying) player.pause(); activeTour()?.stop(); map.stopLeaf(); closeCard();
+    void openGames({ lang: () => lang, onOpen: () => app.ticker.stop(), onClose: () => app.ticker.start() }); };
+  void mountLayers(map, () => lang);
   $('btn-people').onclick = () => pauseStory() || openCharacters();
   $('btn-plan').onclick = () => pauseStory() || openPlan(async () => (renderPages(await allPages()), void announceTrophies(allPages)), (id) => {
     const f = map.features.get(id);
