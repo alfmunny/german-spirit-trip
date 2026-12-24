@@ -7,7 +7,7 @@ import * as store from '../store';
 import { LEGS } from '../content/legs';
 import { PAGES } from '../content/quests';
 import { questionsFor } from '../content/questions';
-import { speak, stopSpeaking, voicesFor, preferredVoice, setPreferredVoice, isFemale } from '../story/speech';
+import { speak, stopSpeaking, voicesFor, preferredVoice, setPreferredVoice, isFemale, SYSTEM_VOICE } from '../story/speech';
 import { parentOk } from './extras';
 import { clipCount, downloadAllClips } from '../story/clips';
 
@@ -133,7 +133,8 @@ function voiceRow(lang: 'zh' | 'de') {
   const list = voicesFor(lang);
   const pref = preferredVoice(lang);
   const esc = (t: string) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-  const opts = [`<option value="">自动（最好的那个${list[0] ? '：' + esc(list[0].name) : ''}）</option>`]
+  const opts = [`<option value="">自动（最好的那个${list[0] ? '：' + esc(list[0].name) : ''}）</option>`,
+    `<option value="${SYSTEM_VOICE}"${pref === SYSTEM_VOICE ? ' selected' : ''}>📱 用 iPad 系统设置里选的声音（比如“月”）</option>`]
     .concat(list.map((v) => `<option value="${esc(v.voiceURI)}"${v.voiceURI === pref ? ' selected' : ''}>${isFemale(v) ? '👧 ' : ''}${esc(v.name)}</option>`));
   return `<div class="p-voice"><span>${lang === 'zh' ? '中文' : 'Deutsch'}</span>
     <select data-voice="${lang}">${opts.join('')}</select>

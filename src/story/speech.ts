@@ -69,6 +69,10 @@ export function preferredVoice(lang: 'zh' | 'de') {
 export function setPreferredVoice(lang: 'zh' | 'de', uri: string) {
   try { uri ? localStorage.setItem(PREF_KEY(lang), uri) : localStorage.removeItem(PREF_KEY(lang)); } catch { /* private mode */ }
 }
+/** Parent choice "system": leave the voice to the device. Safari on iPad does not list every
+ *  downloaded voice (e.g. Premium "Yue"), but an utterance with only a language may still be
+ *  read with the voice picked in Settings → Accessibility → Spoken Content → Voices. */
+export const SYSTEM_VOICE = 'system';
 function pickVoice(lang: 'zh' | 'de') {
   const pool = voicesFor(lang);
   const pref = preferredVoice(lang);
@@ -107,10 +111,11 @@ export function speak(text: string, lang: 'zh' | 'de', estimateSec: number): Pro
       // Guard: never wait much longer than the text should take.
       guard = setTimeout(finish, (estimateSec * 1.8 + 2) * 1000);
       if (!synth || muted) { timerFinish(); return; }
-      const v = pickVoice(lang);
+      const system = preferredVoice(lang) === SYSTEM_VOICE;
+      const v = system ? undefined : pickVoice(lang);
       // Never hand Chinese (or German) text to a voice of another language: if the device
       // has no voice for it, stay silent and let the subtitles carry the sentence.
-      if (!v && voices.length) { console.warn(`[speech] no ${lang} voice on this device`); timerFinish(); return; }
+      if (!system && !v && voices.length) { console.warn(`[speech] no ${lang} voice on this device`); timerFinish(); return; }
       try {
         const u = new SpeechSynthesisUtterance(text);
         u.lang = lang === 'zh' ? 'zh-CN' : 'de-DE';
