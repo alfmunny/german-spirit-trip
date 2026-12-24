@@ -1,9 +1,11 @@
+import Database from 'better-sqlite3';
 import { mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeEach, expect, test } from 'vitest';
 import { buildApp } from '../src/app.js';
 import Anthropic from '@anthropic-ai/sdk';
+import { backup } from '../src/backup.js';
 import { openDb, type DB } from '../src/db.js';
 
 const ai = { claude: new Anthropic({ apiKey: 'test' }), dailyUsd: 2 };
@@ -64,4 +66,20 @@ test('a changed schema copies the database first and keeps the rows', async () =
   db = openDb(dir, next);
   expect(readdirSync(path.join(dir, 'backups'))).toHaveLength(1);
   expect(db.prepare('SELECT count(*) n FROM devices').get()).toEqual({ n: 1 });
+});
+
+test('backup needs login, is a complete copy, and only 7 days are kept', async () => {
+  expect((await app.inject({ method: 'POST', url: '/api/admin/backup' })).statusCode).toBe(401);
+  const { token } = (await login('besi-fliegt')).json();
+  const backups = path.join(dir, 'backups');
+  writeFileSync(path.join(backups, 'before-schema-x.db'), '');
+  for (let d = 1; d <= 9; d++) await backup(db, dir, `2020-01-0${d}`);
+  const r = await app.inject({ method: 'POST', url: '/api/admin/backup', headers: { authorization: `Bearer ${token}` } });
+  const files = readdirSync(backups);
+  expect(files).toHaveLength(8);
+  expect(files).toContain('before-schema-x.db');
+  expect(files).toContain(r.json().file);
+  const copy = new Database(path.join(backups, r.json().file), { readonly: true });
+  expect(copy.prepare('SELECT count(*) n FROM devices').get()).toEqual({ n: 1 });
+  copy.close();
 });
