@@ -4,7 +4,7 @@
 // the magic book; Schiller = red hair + quill pen. Classes used by CSS:
 //   .lids  (blink)  .arm (wave)  .mouth-closed / .mouth-open (talk while .speaking)
 
-const face = (skin: string, cheek: string) => `
+export const face = (skin: string, cheek: string) => `
   <ellipse cx="100" cy="92" rx="34" ry="40" fill="${skin}"/>
   <ellipse cx="78" cy="104" rx="7" ry="5" fill="${cheek}" opacity=".55"/>
   <ellipse cx="122" cy="104" rx="7" ry="5" fill="${cheek}" opacity=".55"/>
@@ -84,7 +84,7 @@ export const SCHILLER_SVG = `
 
 
 // Shared body: coat colour, waving arm (optionally holding something), resting arm.
-const body = (coat: string, seam: string, skin: string, hold = '', rest = '') => `
+export const body = (coat: string, seam: string, skin: string, hold = '', rest = '') => `
   <ellipse cx="100" cy="250" rx="62" ry="7" fill="#000" opacity=".12"/>
   <path d="M52 250 Q50 170 100 150 Q150 170 148 250 Z" fill="${coat}"/>
   <path d="M100 152 L88 250 M100 152 L112 250" stroke="${seam}" stroke-width="3"/>

@@ -150,6 +150,11 @@ async function boot() {
   window.addEventListener('besi:pages', async () => (renderPages(await allPages()), void announceTrophies(allPages)));
   $('btn-intro').onclick = () => playIntro();
   $('btn-tour').onclick = () => { if (player.isPlaying) player.pause(); closeCard(); map.stopLeaf(); playTour(map, TOURS[0]); };
+  $('btn-history').onclick = async () => {
+    if (player.isPlaying) player.pause();
+    activeTour()?.stop(); closeCard(); map.stopLeaf();
+    (await import('./ui/historyFilm')).openHistoryFilm(lang);
+  };
   if (!(await introSeen())) playIntro();
   $('sub-prev').onclick = () => player.jump(player.cueIndex - 1);
   $('sub-next').onclick = () => player.jump(player.cueIndex + 1);

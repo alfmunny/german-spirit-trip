@@ -1,0 +1,109 @@
+/* History film (historyFilm.ts). Own file so it never collides with style.css. */
+.hist { position: fixed; inset: 0; z-index: 50; background: #bfe0ec; overflow: hidden; font-family: var(--font); color: var(--ink); touch-action: none; }
+.hist .h-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; transition: filter 1.2s; }
+.hist.sad .h-canvas { filter: saturate(.4) brightness(.93); }
+.h-stage { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.h-stage > * { position: absolute; left: 0; top: 0; padding: 0; background: none; will-change: transform; }
+.h-stage > button { pointer-events: auto; }
+
+/* region and town names */
+.h-name b, .h-name small, .h-town b, .h-town small { display: block; white-space: nowrap; text-shadow: 0 0 3px #fffaf0, 0 0 3px #fffaf0, 0 0 6px #fffaf0, 0 0 8px #fffaf0; }
+.h-name { opacity: 0; transition: opacity .5s; pointer-events: none !important; z-index: 1; }
+.h-name.in { opacity: 1; pointer-events: auto !important; }
+.h-name b { font-size: 21px; letter-spacing: 2px; transform: translate(-50%, -50%); }
+.h-name small { font-size: 12px; opacity: .75; transform: translate(-50%, -60%); }
+.h-town { z-index: 2; opacity: 0; transition: opacity .4s; }
+.h-town.in { opacity: 1; }
+.h-town i { position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; border-radius: 50%; background: #fffaf0; border: 4px solid #b5432f; box-sizing: border-box; }
+.h-town.in i { animation: h-ping 1s; }
+.h-town span { position: absolute; left: 0; top: 0; padding: 9px 8px 8px; transform: translate(-50%, 0); min-width: 48px; }
+.h-town.up span { transform: translate(-50%, -100%); } .h-town.under span { top: 26px; transform: translate(-50%, 0); }
+.h-town b { font-size: 16px; } .h-town small { font-size: 11px; opacity: .7; }
+@keyframes h-ping { 0% { box-shadow: 0 0 0 0 rgba(181,67,47,.6); } 100% { box-shadow: 0 0 0 30px rgba(181,67,47,0); } }
+
+/* people: paper puppets standing on their spot */
+.h-actor { z-index: 4; width: 0; height: 0; }
+.h-puppet { position: absolute; left: 0; bottom: 0; transform: translateX(-50%) scale(0); transform-origin: 50% 100%; transition: transform .45s cubic-bezier(.3, 1.6, .5, 1); display: block; }
+.h-actor.in .h-puppet { transform: translateX(-50%) scale(var(--s, 1)); }
+.h-actor .figure { width: calc(var(--fig) * .77); height: var(--fig); display: block; filter: drop-shadow(0 2px 2px rgba(60,40,10,.35)); }
+.h-actor.walk .figure { animation: h-walk .42s infinite alternate ease-in-out; transform-origin: 50% 100%; }
+@keyframes h-walk { from { transform: rotate(-6deg) translateY(0); } 50% { transform: translateY(-7px); } to { transform: rotate(6deg) translateY(0); } }
+.h-who { position: absolute; left: 0; top: 4px; transform: translateX(-50%); white-space: nowrap; background: #fffaf0; border-radius: 10px; padding: 3px 10px; font-size: 14px; font-weight: 700; box-shadow: 0 2px 6px rgba(60,40,10,.25); opacity: 0; transition: opacity .4s .3s; }
+.h-actor.in .h-who { opacity: 1; }
+.h-thing .h-puppet { font-size: 38px; line-height: 1; }
+.h-thing.flip .h-puppet { transform: translateX(-50%) scaleX(-1) scale(var(--s, 1)); }
+.h-thing.walk .h-puppet { animation: none; }
+
+/* battles and little pictures */
+.h-emoji { z-index: 3; font-size: 32px; line-height: 1; }
+.h-emoji, .h-battle { width: 0; height: 0; display: grid; place-items: center; opacity: 0; }
+.h-emoji span { display: block; transform: scale(var(--s, 1)); }
+.h-emoji.in { opacity: 1; }
+.h-emoji.in span { animation: h-pop .5s; }
+@keyframes h-pop { 0% { transform: scale(0); } 70% { transform: scale(calc(var(--s, 1) * 1.3)); } 100% { transform: scale(var(--s, 1)); } }
+.h-battle { z-index: 5; }
+.h-battle.in { opacity: 1; }
+.h-battle i, .h-battle b { position: absolute; left: 0; top: -26px; font-style: normal; line-height: 1; transform: translate(-50%, -50%); }
+.h-battle b { font-size: calc(46px * var(--s, 1)); filter: drop-shadow(0 0 5px #fff) drop-shadow(0 0 3px #fff); }
+.h-battle i { font-size: calc(84px * var(--s, 1)); opacity: 0; }
+.h-battle.in b { animation: h-clash .35s 4 alternate; }
+.h-battle.in i { animation: h-boom .7s 2; }
+@keyframes h-clash { from { transform: translate(-50%, -50%) rotate(-16deg) scale(1); } to { transform: translate(-50%, -50%) rotate(16deg) scale(1.25); } }
+@keyframes h-boom { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); } 40% { opacity: .9; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.35); } }
+
+/* top */
+.h-year { position: absolute; left: calc(14px + env(safe-area-inset-left, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); z-index: 8; background: var(--paper); border-radius: 18px; padding: 8px 18px; box-shadow: var(--shadow); display: flex; flex-direction: column; pointer-events: none; }
+.h-year b { font-size: 26px; line-height: 1.2; } .h-year span { font-size: 14px; opacity: .75; }
+.h-top { position: absolute; right: calc(14px + env(safe-area-inset-right, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); z-index: 8; display: flex; gap: 8px; }
+.h-top .btn { min-width: 52px; min-height: 52px; box-shadow: var(--shadow); background: var(--paper); font-size: 18px; }
+
+/* bottom: sentence above, play + time line below; never on top of each other */
+.h-bar, .h-paintbar { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(12px + var(--safe-b)); z-index: 9; width: min(1100px, calc(100vw - 24px)); background: rgba(255, 250, 240, .97); border-radius: 24px; box-shadow: var(--shadow); padding: 12px 18px 10px; }
+.h-text { text-align: center; cursor: pointer; min-height: 62px; }
+.h-main { font-size: 22px; font-weight: 700; line-height: 1.45; } .h-alt { font-size: 14px; opacity: .62; line-height: 1.4; margin-top: 2px; }
+.h-row { display: flex; align-items: center; gap: 22px; margin-top: 6px; }
+.h-row .btn { min-width: 64px; min-height: 60px; font-size: 24px; border-radius: 20px; flex: none; }
+.h-line { position: relative; flex: 1; height: 72px; cursor: grab; touch-action: none; margin-right: 16px; outline: none; }
+.h-line:active { cursor: grabbing; }
+.h-track { position: absolute; left: 0; right: 0; bottom: 22px; height: 10px; border-radius: 5px; background: #e6dabd; pointer-events: none; }
+.h-track i { display: block; height: 100%; border-radius: 5px; background: var(--gold); }
+.h-marks { position: absolute; inset: 0; pointer-events: none; }
+.h-marks span { position: absolute; top: 0; bottom: 0; width: 0; }
+.h-marks span::after { content: ''; position: absolute; bottom: 20px; left: -1.5px; width: 3px; height: 14px; background: #a8946a; border-radius: 2px; }
+.h-marks em { position: absolute; top: 2px; transform: translateX(-50%); font-style: normal; font-size: 23px; filter: grayscale(.7) opacity(.65); transition: .25s; }
+.h-marks span.past em { filter: none; } .h-marks span.now em { filter: none; transform: translateX(-50%) scale(1.35); }
+.h-marks small { position: absolute; bottom: 0; transform: translateX(-50%); font-size: 12px; opacity: .65; white-space: nowrap; }
+.h-marks span.now small { opacity: 1; font-weight: 800; }
+.h-thumb { position: absolute; bottom: 27px; width: 46px; height: 46px; margin: 0 0 -23px -23px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(60,40,10,.4), inset 0 0 0 3px var(--gold); display: grid; place-items: center; font-size: 24px; pointer-events: none; }
+/* Shown above the whole panel, so it never covers the sentence. */
+.h-bubble { position: absolute; bottom: calc(var(--panel, 160px) + 8px); transform: translateX(-50%); background: #3b3326; color: #fff; border-radius: 14px; padding: 8px 14px; text-align: center; white-space: nowrap; font-size: 15px; pointer-events: none; }
+.h-bubble b { font-size: 19px; }
+
+/* colouring question inside the film */
+.h-ask { position: absolute; left: 50%; top: calc(80px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 8; display: flex; gap: 12px; align-items: center; background: #fff3c4; border-radius: 20px; padding: 8px 10px 8px 16px; box-shadow: var(--shadow), inset 0 0 0 3px var(--gold); font-size: 19px; max-width: calc(100vw - 24px); animation: h-in .4s; }
+.h-ask > span { font-size: 26px; white-space: nowrap; } .h-ask .btn { min-width: 52px; }
+@keyframes h-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* who is this? */
+.h-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -58%); z-index: 12; width: min(660px, calc(100vw - 24px)); background: var(--paper); border-radius: 26px; box-shadow: 0 12px 50px rgba(40, 30, 10, .45); padding: 20px; display: flex; gap: 18px; align-items: center; }
+.h-card .figure { flex: none; width: 170px; height: 221px; }
+.h-info h3 { margin: 0 40px 6px 0; font-size: 24px; } .h-info h3 small { font-size: 14px; opacity: .6; font-weight: 400; }
+.h-who1 { font-size: 19px; line-height: 1.5; margin: 0; cursor: pointer; } .h-who2 { font-size: 14px; opacity: .62; margin: 6px 0 0; }
+
+/* free colouring */
+.painting .h-bar, .painting .h-year { display: none; }
+.h-paintbar { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.h-pages, .h-crayons { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; }
+.h-pages .btn.on { background: #ffd54f; font-weight: 700; }
+.h-crayons [data-col] { width: 52px; height: 52px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 3px rgba(255,255,255,.7); transition: transform .15s; }
+.h-crayons [data-col].on { transform: scale(1.18); box-shadow: 0 0 0 4px #3b3326; }
+
+@media (max-width: 700px), (max-height: 560px) {
+  .h-main { font-size: 17px; } .h-alt { font-size: 12px; } .h-text { min-height: 0; }
+  .h-row { gap: 26px; } .h-row .btn { min-width: 52px; min-height: 52px; }
+  .h-marks em { font-size: 15px; } .h-line { height: 58px; }
+  .h-year b { font-size: 19px; } .h-year { padding: 6px 12px; }
+  .h-name b { font-size: 15px; } .h-name small { font-size: 10px; } .h-town b { font-size: 13px; }
+  .h-card { flex-direction: column; text-align: center; } .h-card .figure { width: 110px; height: 143px; }
+}
+@media (max-width: 700px) { .h-marks small, .h-marks span:not(.now) em { display: none; } }
