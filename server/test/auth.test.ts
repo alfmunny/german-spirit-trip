@@ -3,8 +3,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeEach, expect, test } from 'vitest';
 import { buildApp } from '../src/app.js';
+import Anthropic from '@anthropic-ai/sdk';
 import { openDb, type DB } from '../src/db.js';
 
+const ai = { claude: new Anthropic({ apiKey: 'test' }), dailyUsd: 2 };
 let db: DB; let dir: string; let app: Awaited<ReturnType<typeof buildApp>>;
 const login = (password: string) => app.inject({ method: 'POST', url: '/api/login', payload: { password } });
 
@@ -12,7 +14,7 @@ beforeEach(async () => {
   dir = mkdtempSync(path.join(tmpdir(), 'trip-'));
   const web = path.join(dir, 'web'); mkdirSync(web); writeFileSync(path.join(web, 'index.html'), '<title>trip</title>');
   db = openDb(dir);
-  app = await buildApp({ db, dataDir: dir, password: 'besi-fliegt', webDir: web });
+  app = await buildApp({ db, dataDir: dir, password: 'besi-fliegt', webDir: web, ...ai });
   app.get('/api/private', async (r) => ({ device: r.deviceId }));
 });
 
@@ -43,7 +45,7 @@ test('wrong password is refused, and guessing is stopped', async () => {
 });
 
 test('a missing or short password never lets anyone in', async () => {
-  const a = await buildApp({ db, dataDir: dir, password: '' });
+  const a = await buildApp({ db, dataDir: dir, password: '', ...ai });
   expect((await a.inject({ method: 'POST', url: '/api/login', payload: { password: '' } })).statusCode).toBe(503);
 });
 

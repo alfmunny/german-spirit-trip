@@ -4,13 +4,17 @@ import fastifyStatic from '@fastify/static';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { DB } from './db.js';
+import type Anthropic from '@anthropic-ai/sdk';
+import { Budget } from './ai.js';
+import { registerAsk } from './ask.js';
 import { registerAuth } from './auth.js';
 
-export interface AppOptions { db: DB; dataDir: string; password: string; webDir?: string; logger?: boolean }
+export interface AppOptions { db: DB; dataDir: string; password: string; webDir?: string; logger?: boolean; claude: Anthropic; dailyUsd: number }
 
 export async function buildApp(o: AppOptions) {
   const app = Fastify({ logger: o.logger ?? false });
   registerAuth(app, o.db, o.password);
+  registerAsk(app, o.db, o.claude, new Budget(o.db, o.dailyUsd));
 
   const web = o.webDir && existsSync(path.join(o.webDir, 'index.html')) ? o.webDir : undefined;
   if (web) {
