@@ -21,6 +21,7 @@ import { onLongPress } from './ui/extras';
 import { playIntro, introSeen } from './ui/intro';
 import { ensureLogin } from './ui/login';
 import { initAsk, renderAskBlock } from './ui/ask';
+import { startUploads } from './sync/upload';
 
 type Lang = 'zh' | 'de';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -151,6 +152,7 @@ async function boot() {
   $('btn-tour').onclick = () => { if (player.isPlaying) player.pause(); closeCard(); map.stopLeaf(); playTour(map, TOURS[0]); };
   initAsk({ lang: () => lang, map, canvas: app.canvas, kindName: (k) => KIND_LABEL[k]?.[0] ?? '' });
   await ensureLogin();
+  startUploads();
   if (!(await introSeen())) playIntro();
   $('sub-prev').onclick = () => player.jump(player.cueIndex - 1);
   $('sub-next').onclick = () => player.jump(player.cueIndex + 1);

@@ -9,6 +9,7 @@ import { PAGES } from '../content/quests';
 import { questionsFor } from '../content/questions';
 import { speak, stopSpeaking, voicesFor, preferredVoice, setPreferredVoice, isFemale } from '../story/speech';
 import { parentOk } from './extras';
+import { uploadAll, uploadStatus } from '../sync/upload';
 import { clipCount, downloadAllClips } from '../story/clips';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
@@ -68,6 +69,9 @@ async function render(ctx: ParentCtx) {
       return `<button class="p-row" data-undo="${idx}"><b>${hm(h.at)}</b> ${esc(h.label)} <em>撤销到这一步之前</em></button>`;
     }).join('')}</div>` : '<div class="sub">还没有操作记录。</div>'}
 
+    <h3>☁️ 照片和录音备份</h3>
+    <button class="p-chip" data-up>……</button>
+
     <h3>🔊 好听的声音</h3>
     <div class="sub">${clipCount() ? `已有 ${clipCount()} 句预先生成的声音。出发前连着 Wi-Fi 点一下，路上没网也能听。` : '还没有预先生成的声音，现在用 iPad 自带的声音（见 docs/DEPLOY-V1.md 第 7 节）。'}</div>
     ${clipCount() ? '<button class="p-chip" data-dl>⬇️ 下载全部声音（离线用）</button>' : ''}
@@ -101,6 +105,10 @@ async function render(ctx: ParentCtx) {
     const l = b.dataset.try as 'zh' | 'de';
     speak(l === 'zh' ? '你好，我是小扫。我们一起去旅行吧！' : 'Hallo, ich bin Besi. Komm, wir reisen zusammen!', l, 4);
   });
+  const up = m.querySelector<HTMLButtonElement>('[data-up]')!;
+  const showUp = async () => { const s = await uploadStatus(); up.textContent = s.done < s.total ? `☁️ 已备份 ${s.done} / ${s.total}，点一下现在传` : `✅ 都备份好了（${s.total}）`; };
+  up.onclick = async () => { up.textContent = '☁️ 正在传……'; await uploadAll().catch(() => {}); await showUp(); };
+  void showUp();
   const dl = m.querySelector<HTMLButtonElement>('[data-dl]');
   if (dl) dl.onclick = () => downloadAllClips((d, t) => { dl.textContent = d < t ? `⬇️ ${d} / ${t}` : '✅ 都下载好了'; });
   m.querySelectorAll<HTMLButtonElement>('[data-day]').forEach((b) => b.onclick = async () => {

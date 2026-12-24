@@ -95,6 +95,7 @@ export async function addPhoto(featureId: string, file: Blob): Promise<number> {
   return (await tx('photos', 'readwrite', (s) => s.add({ featureId, blob, time: Date.now() } as PhotoRec))) as number;
 }
 export const getPhoto = (id: number) => tx<PhotoRec | undefined>('photos', 'readonly', (s) => s.get(id));
+export const photoKeys = () => tx('photos', 'readonly', (s) => s.getAllKeys()) as Promise<number[]>;
 export const photosFor = (featureId: string) =>
   tx<PhotoRec[]>('photos', 'readonly', (s) => s.index('featureId').getAll(featureId));
 export const allPhotoFeatureIds = async () => {
