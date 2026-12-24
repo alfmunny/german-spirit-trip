@@ -2,6 +2,7 @@
 // generated first. Run through scripts/tts/build.ts.
 import { TALES } from '../../src/content/tales';
 import { TOURS } from '../../src/content/tours';
+import { HISTORY, PEOPLE, PLACES, REGIONS, COLOURING } from '../../src/content/history';
 import { LEGS } from '../../src/content/legs';
 import { CITIES, POIS, MOUNTAINS, RIVER_INFO, STATES } from '../../src/content/geo';
 import { CHARACTERS } from '../../src/content/characters';
@@ -14,7 +15,7 @@ export interface Line { group: string; lang: 'zh' | 'de'; text: string }
 type Bi = { zh: string; de: string };
 
 /** In generation order: opening, the Germany flight, chapters, then the rest. */
-export const GROUPS = ['intro', 'tour', 'leg', 'cards', 'tales', 'legends', 'works', 'people', 'clues', 'moments'] as const;
+export const GROUPS = ['intro', 'tour', 'leg', 'cards', 'tales', 'legends', 'works', 'people', 'clues', 'moments', 'history'] as const;
 
 export function collect(): Line[] {
   const out: Line[] = [];
@@ -51,6 +52,10 @@ export function collect(): Line[] {
   walk('people', CHARACTERS);
   walk('clues', CLUES);
   for (const m of MOMENTS) add('moments', m.label);
+
+  for (const h of HISTORY) { add('history', h.text); add('history', h.game?.ask); }
+  for (const x of Object.values(PEOPLE)) add('history', x.who);
+  for (const x of [...Object.values(REGIONS), ...Object.values(PLACES), ...COLOURING]) add('history', x.name);
 
   // Drop duplicates (same language + text), keep the first (most important) group.
   const seen = new Set<string>();

@@ -39,6 +39,7 @@ npm --prefix server test          # vitest
 - `src/games/` mini-games + points board. `hub.ts` = game hall and board, `points.ts` = who has how many (kv `games`), `kit.ts` = what a game gets (`GameDef.start(ctx)`); add a game file and list it in `GAMES`
 - `src/ui/layers.ts` the one 图层 button (rivers, canals, motorways, mountains, places); other features add an entry with `addLayerAction`
 - `src/content/` read-only content, ids like `state:by`, `river:donau`, `city:weimar`, `poi:ulmer-muenster`, `q:ch1:04`
+- History film (⏳ 德国历史): story and actors in `src/content/history.ts`, player `src/ui/historyFilm.ts` (every frame is a pure function of step + seconds, so the time line can be dragged), drawn as a layer on the main map by `src/map/HistoryLayer.ts` (never a second map; right end of the time line = today; opened by the event `besi:history`; `MapView.setPast` thins out names meanwhile), figures `src/ui/historyFigures.ts`, map pieces `src/data/history.json` built by `npm run map:history` (simplified borders, for children only)
 - `src/db/`, `src/sync/` local IndexedDB store + outbox sync (replaces `src/store.ts`)
 - `src/ui/` DOM UI (ask panel, cards, quiz, crests, notes, diary, settings) — no UI framework
 - `server/` Fastify + better-sqlite3 + sharp; `server/db/schema.sql` is the source of truth for user data

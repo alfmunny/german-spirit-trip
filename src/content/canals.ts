@@ -8,7 +8,7 @@ import type { Bi, LonLat } from './types';
 const T = (zh: string, de: string): Bi => ({ zh, de });
 
 export interface Canal {
-  id: string; name: Bi; km: number; opened: number;
+  id: string; name: Bi; km: number; opened?: number;
   path: LonLat[];
   /** Waters it meets, at a point of `path` (river:… or canal:…). */
   joins: { at: number; to: string }[];
@@ -38,10 +38,10 @@ export const CANALS: Canal[] = [
       'Er führt vom Dortmunder Hafen nach Norden Richtung Meer. Seit 1899 fahren hier Schiffe mit Kohle und Erz. So bekam Dortmund einen großen Hafen, obwohl das Meer weit weg ist.'),
   },
   {
-    id: 'rhein-herne', name: T('莱茵-黑尔讷运河', 'Rhein-Herne-Kanal'), km: 45, opened: 1914,
+    id: 'rhein-herne', name: T('莱茵-黑尔讷运河', 'Rhein-Herne-Kanal'), km: 46, opened: 1914,
     path: [[6.73, 51.45], [6.88, 51.49], [7.08, 51.53], [7.22, 51.56], [7.33, 51.62]],
     joins: [{ at: 0, to: 'river:rhein' }, { at: 4, to: 'canal:dortmund-ems' }],
-    facts: T('它穿过鲁尔区的中间。以前，煤矿的煤就从这里坐船去莱茵河。', 'Er führt mitten durchs Ruhrgebiet. Früher fuhr hier die Kohle der Zechen zum Rhein.'),
+    facts: T('它穿过鲁尔区的中间。以前，煤矿的煤就从这里坐船运走。', 'Er führt mitten durchs Ruhrgebiet. Früher fuhren hier viele Schiffe mit Kohle aus den Zechen.'),
   },
   {
     id: 'wesel-datteln', name: T('韦瑟尔-达特尔恩运河', 'Wesel-Datteln-Kanal'), km: 60, opened: 1930,
@@ -68,7 +68,7 @@ export const CANALS: Canal[] = [
     facts: T('大海船也能走的运河！它把北海和波罗的海连起来，船就不用绕过丹麦，能少走大约 460 公里。每年有三万多艘船开过去。', 'Hier fahren sogar große Seeschiffe! Der Kanal verbindet Nordsee und Ostsee. So sparen die Schiffe rund 460 Kilometer um Dänemark herum. Über 30.000 Schiffe im Jahr nehmen diesen Weg.'),
   },
   {
-    id: 'elbe-havel', name: T('易北-哈弗尔运河', 'Elbe-Havel-Kanal'), km: 56, opened: 1938,
+    id: 'elbe-havel', name: T('易北-哈弗尔运河', 'Elbe-Havel-Kanal'), km: 56,
     path: [[11.7, 52.23], [11.9, 52.28], [12.16, 52.41], [12.45, 52.4]],
     joins: [{ at: 0, to: 'river:elbe' }, { at: 0, to: 'canal:mittelland' }, { at: 3, to: 'river:spree' }],
     facts: T('去柏林的船走这条路。2003 年，马格德堡造好了一座水桥，船可以从易北河的上面开过去！', 'Hier geht es für Schiffe nach Berlin. Seit 2003 gibt es bei Magdeburg eine Wasserbrücke: Die Schiffe fahren über die Elbe hinweg!'),

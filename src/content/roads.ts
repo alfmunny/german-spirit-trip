@@ -1,6 +1,7 @@
 // Motorways (12/24, family wish: Autobahnen are map entries too). `via` = towns and junctions
 // along the way; scripts/build-roads.mjs turns them into real curves (src/data/roads.json).
 // Only the big ones, and only as far as the map needs.
+// Facts checked 2026-12-24 (Wikipedia, dewiki.de, wikivoyage, planet-wissen.de).
 import type { Bi, LonLat } from './types';
 
 const T = (zh: string, de: string): Bi => ({ zh, de });
@@ -16,7 +17,7 @@ export const ROADS: Road[] = [
     facts: T('A2 从西到东，从鲁尔区到柏林附近。从多特蒙德去汉诺威，再去布伦瑞克，走的就是它。大卡车特别多，可以数一数！', 'Die A2 führt von West nach Ost, vom Ruhrgebiet bis kurz vor Berlin. Auf ihr geht es von Dortmund nach Hannover und Braunschweig. Hier fahren viele Lastwagen: Zähl mal mit!') },
   { id: 'a3', no: 'A3',
     via: [[6.2, 51.87], [6.85, 51.52], [6.9, 51.25], [7.01, 51.03], [7.02, 50.92], [8.06, 50.4], [8.58, 50.05], [9.93, 49.75], [11.1, 49.52], [12.1, 49.0], [13.4, 48.55]],
-    facts: T('A3 从荷兰边上一直开到奥地利边上，斜着穿过整个德国。在法兰克福，飞机从它头顶上飞过去。', 'Die A3 geht quer durch ganz Deutschland, von der Grenze zu den Niederlanden bis nach Österreich. Bei Frankfurt fliegen die Flugzeuge darüber.') },
+    facts: T('A3 从荷兰边上一直开到奥地利边上，斜着穿过整个德国。在法兰克福机场，有两座给飞机走的桥：飞机从桥上慢慢开过公路！', 'Die A3 geht quer durch ganz Deutschland, von der Grenze zu den Niederlanden bis nach Österreich. Am Flughafen Frankfurt gibt es zwei Brücken für Flugzeuge: Sie rollen über die Autobahn hinweg!') },
   { id: 'a4', no: 'A4',
     via: [[9.57, 50.84], [10.32, 50.99], [11.03, 50.93], [11.33, 50.93], [11.6, 50.89], [11.88, 50.88], [12.9, 50.86], [13.68, 51.08], [14.95, 51.17]],
     facts: T('这是 A4 的东边一段。它像一串珠子，把埃森纳赫、埃尔福特、魏玛和耶拿串在一起。巴赫、路德、歌德和席勒，都在这条线上住过。', 'Das ist der östliche Teil der A4. Wie Perlen an einer Kette liegen hier Eisenach, Erfurt, Weimar und Jena. Bach, Luther, Goethe und Schiller haben an dieser Linie gelebt.') },
@@ -49,13 +50,13 @@ export const ROADS: Road[] = [
     facts: T('A44 从多特蒙德往东，到格林兄弟住过的卡塞尔。', 'Die A44 führt von Dortmund nach Osten, nach Kassel, wo die Brüder Grimm lebten.') },
   { id: 'a45', no: 'A45',
     via: [[7.42, 51.52], [7.48, 51.36], [8.02, 50.9], [8.55, 50.56], [8.98, 50.15], [9.03, 50.02]],
-    facts: T('A45 穿过很多小山，要走很多高高的大桥。', 'Die A45 führt durch viele Berge und über viele hohe Brücken.') },
+    facts: T('A45 穿过绍尔兰的小山，要走很多跨过山谷的大桥。', 'Die A45 führt durch die Hügel des Sauerlands und auf vielen Brücken über die Täler.') },
   { id: 'a60', no: 'A60',
     via: [[8.55, 49.98], [8.27, 49.95], [7.93, 49.93]],
     facts: T('A60 从美因茨旁边过，去古腾堡的城市就走它。', 'Die A60 führt an Mainz vorbei, der Stadt von Gutenberg.') },
   { id: 'a61', no: 'A61',
     via: [[8.55, 49.32], [8.33, 49.6], [7.93, 49.93], [7.5, 50.33], [6.95, 50.62], [6.8, 50.83]],
-    facts: T('A61 走在莱茵河西边的高处，路过科布伦茨。', 'Die A61 verläuft westlich hoch über dem Rhein, an Koblenz vorbei.') },
+    facts: T('A61 走在莱茵河的西边，穿过艾费尔和洪斯吕克的小山。在科布伦茨旁边，它从一座很高的桥上跨过摩泽尔河。', 'Die A61 verläuft westlich vom Rhein durch die Hügel von Eifel und Hunsrück. Bei Koblenz führt eine sehr hohe Brücke über die Mosel.') },
   { id: 'a71', no: 'A71',
     via: [[10.95, 50.93], [10.7, 50.6], [10.4, 50.4], [10.2, 50.07]],
     facts: T('A71 从图林根森林的山肚子里钻过去。那条伦施泰格隧道差不多 8 公里长，是德国最长的公路隧道。', 'Die A71 fährt mitten durch den Thüringer Wald. Der Rennsteigtunnel ist fast 8 Kilometer lang, der längste Straßentunnel Deutschlands.') },

@@ -27,7 +27,7 @@ export async function mountLayers(map: MapView, lang: () => 'zh' | 'de') {
   document.body.appendChild(box);
   const list = box.querySelector<HTMLElement>('.ly-list')!;
   const main = box.querySelector<HTMLButtonElement>('.ly-main')!;
-  const paint = () => box.querySelectorAll<HTMLButtonElement>('.ly').forEach((b) => {
+  const paint = () => box.querySelectorAll<HTMLButtonElement>('.ly[data-k]').forEach((b) => {
     const on = !map.hiddenLayers.has(b.dataset.k as LayerKey);
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', String(on));

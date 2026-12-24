@@ -21,7 +21,7 @@ import { playTour, activeTour } from './ui/tourPlayer';
 import { openParent, confirmDepart } from './ui/parent';
 import { onLongPress } from './ui/extras';
 import { playIntro, introSeen } from './ui/intro';
-import { mountLayers } from './ui/layers';
+import { addLayerAction, mountLayers } from './ui/layers';
 import { openGames } from './games/hub';
 
 type Lang = 'zh' | 'de';
@@ -152,6 +152,14 @@ async function boot() {
   window.addEventListener('besi:pages', async () => (renderPages(await allPages()), void announceTrophies(allPages)));
   $('btn-intro').onclick = () => playIntro();
   $('btn-tour').onclick = () => { if (player.isPlaying) player.pause(); closeCard(); map.stopLeaf(); playTour(map, TOURS[0]); };
+  // The past is a layer on this same map (also opened by the layer panel through this event).
+  window.addEventListener('besi:history', async () => {
+    if (player.isPlaying) player.pause();
+    activeTour()?.stop(); closeCard(); map.stopLeaf(); map.select(null);
+    (await import('./ui/historyFilm')).openHistoryFilm(map, lang, () => closeCard());
+  });
+  addLayerAction({ icon: '⏳', zh: '德国历史', de: 'Geschichte', run: () => window.dispatchEvent(new Event('besi:history')) });
+  $('btn-history').onclick = () => window.dispatchEvent(new Event('besi:history'));
   if (!(await introSeen())) playIntro();
   $('sub-prev').onclick = () => player.jump(player.cueIndex - 1);
   $('sub-next').onclick = () => player.jump(player.cueIndex + 1);
