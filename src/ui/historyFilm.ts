@@ -16,6 +16,7 @@ import { CRAYONS, type Actor, type Art, type FilmLight, type FilmLink, type Hist
 import * as arts from '../content/artHistory';
 import { ART_FIGURES } from './artFigures';
 import { playTune, stopMusic, tuneSeconds, unlockMusic } from './musicBox';
+import { CHARACTERS } from '../content/characters';
 import type { Bi, LonLat } from '../content/types';
 
 type Lang = 'zh' | 'de';
@@ -90,7 +91,9 @@ function makePlans(film: Film, xy: (s: Spot) => [number, number]): Plan[] {
 }
 let open = false;
 /** `closeCard` closes the map's own card (it can be open while the time line stands on today). */
-export function openHistoryFilm(map: MapView, startLang: Lang = 'zh', closeCard: () => void = () => {}, film: Film = FILMS.history) {
+/** opts.actor: start at the first step where this person appears (from a character card);
+ *  opts.onClose: called after the film has closed (the card opens again). */
+export function openHistoryFilm(map: MapView, startLang: Lang = 'zh', closeCard: () => void = () => {}, film: Film = FILMS.history, opts: { actor?: string; onClose?: () => void } = {}) {
   if (open) return;
   open = true;
   stopSpeaking();
@@ -98,6 +101,8 @@ export function openHistoryFilm(map: MapView, startLang: Lang = 'zh', closeCard:
   const { steps: HISTORY, chapters: CHAPTERS, places: PLACES, people: PEOPLE, figures: FIGURES, regions: REGIONS } = film, COLOURING = film.colouring ?? [];
   const xy = (s: Spot): [number, number] => project(typeof s === 'string' ? PLACES[s].at : s);
   const PLANS = makePlans(film, xy);
+  /** The person on the characters page who is this actor. */
+  const cardOf = (id: string) => CHARACTERS.find((x) => (film.id === 'arts' ? x.arts : film.id === 'history' ? x.history : undefined) === id);
   const LAST = PLANS.length - 1;
   // Step 0 shows today and flies back, so the time line itself runs from step 1 to the last one (today).
   const START = PLANS[1].t0, SPAN = PLANS[LAST].t0 + PLANS[LAST].len - START;
@@ -463,7 +468,7 @@ export function openHistoryFilm(map: MapView, startLang: Lang = 'zh', closeCard:
     c.hidden = false;
     c.innerHTML = `<button class="card-close" aria-label="关闭">✕</button>${FIGURES[id] ?? `<div class="figure h-big">${PLANS[i].s.actors?.find((a) => a.id === id)?.emoji ?? ''}</div>`}<div class="h-info"><h3>${esc(p.name.zh)} <small>${esc(p.name.de)}</small></h3>
       <p class="h-who1">${esc(p.who[lang])}</p><p class="h-who2">${esc(p.who[lang === 'zh' ? 'de' : 'zh'])}</p>
-      <div class="row"><button class="btn" data-c="read" aria-label="再听一遍">🔊</button><button class="btn" data-c="ask">❓ 问小扫</button><button class="btn go" data-c="on">▶ 继续</button></div></div>`;
+      <div class="row"><button class="btn" data-c="read" aria-label="再听一遍">🔊</button><button class="btn" data-c="ask">❓ 问小扫</button>${cardOf(id) ? '<button class="btn" data-c="card">🃏 人物卡</button>' : ''}<button class="btn go" data-c="on">▶ 继续</button></div></div>`;
     const f = c.querySelector('.figure')!;
     const read = () => { f.classList.add('speaking'); say(p.who, lang).then(() => f.classList.remove('speaking')); };
     c.querySelector<HTMLElement>('.card-close')!.onclick = () => { stopSpeaking(); c.hidden = true; };
@@ -471,6 +476,9 @@ export function openHistoryFilm(map: MapView, startLang: Lang = 'zh', closeCard:
     c.querySelector<HTMLElement>('.h-who1')!.onclick = read;
     c.querySelector<HTMLElement>('[data-c=ask]')!.onclick = () => ask('person:' + id, p.name, p.who);
     c.querySelector<HTMLElement>('[data-c=on]')!.onclick = () => setPlaying(true);
+    const cardBtn = c.querySelector<HTMLElement>('[data-c=card]');
+    // The person's card on the characters page; its "⏳" button comes back to this moment.
+    if (cardBtn) cardBtn.onclick = () => { close(); window.dispatchEvent(new CustomEvent('besi:person', { detail: { id: cardOf(id)!.id } })); };
     read();
   }
   const hit = (ids: string[], x: number, y: number) => {
@@ -562,6 +570,7 @@ export function openHistoryFilm(map: MapView, startLang: Lang = 'zh', closeCard:
     // Back to today's map exactly as it was.
     map.lit.clear(); litBefore.forEach((id) => map.lit.add(id));
     map.setPast(false); map.wideZoom(false); map.fit(); map.select(null); map.refreshPoints(); closeCard();
+    opts.onClose?.();
   }
   $('[data-h=play]').onclick = () => setPlaying(!playing);
   $('[data-h=close]').onclick = () => (mode === 'paint' ? closePaint() : close());
@@ -571,6 +580,10 @@ export function openHistoryFilm(map: MapView, startLang: Lang = 'zh', closeCard:
   $('.h-text').onclick = () => { if (playing) start(); else say(PLANS[i].s.text, lang); };
   vp.plugins.remove('animate');            // a camera flight of the tour or the story would fight with ours
   langLabel(); layout(); goto(0, 0);
+  if (opts.actor) {
+    const n = PLANS.findIndex((p, k) => k > 0 && p.s.actors?.some((a) => a.id === opts.actor));
+    if (n > 0) { goto(n, 0); setPlaying(true); }
+  }
   map.app.ticker.add(frame);
   setPlaying(true);
   // For tests and screenshots: jump to a moment and draw it.

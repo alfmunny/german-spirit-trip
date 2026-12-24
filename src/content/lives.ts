@@ -6,6 +6,7 @@
 import type { Bi } from './types';
 import type { Scene, Tale } from './tales';
 import { COMPOSER_LIVES } from './composers';
+import { RULER_LIVES } from './rulers';
 
 const T = (zh: string, de: string): Bi => ({ zh, de });
 const s = (pic: string, zh: string, de: string): Scene => ({ pic, zh, de });
@@ -540,4 +541,5 @@ export const LIVES: Tale[] = [
     ],
   },
   ...COMPOSER_LIVES,
+  ...RULER_LIVES,
 ];

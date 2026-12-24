@@ -153,11 +153,13 @@ async function boot() {
   $('btn-intro').onclick = () => playIntro();
   $('btn-tour').onclick = () => { if (player.isPlaying) player.pause(); closeCard(); map.stopLeaf(); playTour(map, TOURS[0]); };
   // The past is a layer on this same map (also opened by the layer panel through this event).
-  const openPast = (film: 'history' | 'arts') => async () => {
+  // detail.actor starts at that person's first moment, detail.back runs after closing (character cards).
+  const openPast = (film: 'history' | 'arts') => async (e: Event) => {
     if (player.isPlaying) player.pause();
     activeTour()?.stop(); closeCard(); map.stopLeaf(); map.select(null);
+    const d = (e as CustomEvent<{ actor?: string; back?: () => void } | null>).detail ?? {};
     const { openHistoryFilm, FILMS } = await import('./ui/historyFilm');
-    openHistoryFilm(map, lang, () => closeCard(), FILMS[film]);
+    openHistoryFilm(map, lang, () => closeCard(), FILMS[film], { actor: d.actor, onClose: d.back });
   };
   window.addEventListener('besi:history', openPast('history'));
   window.addEventListener('besi:arts', openPast('arts'));
