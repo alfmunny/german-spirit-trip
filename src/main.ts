@@ -2,6 +2,7 @@ import { confirmDelete, announceDeleted, trashBtn } from './ui/confirmDelete';
 import './style.css';
 import { Application } from 'pixi.js';
 import { MapView, type MapFeature } from './map/MapView';
+import { project } from './map/projection';
 import { StoryPlayer } from './story/StoryPlayer';
 import { speak, stopSpeaking } from './story/speech';
 import { LEGS } from './content/legs';
@@ -15,7 +16,9 @@ import { TALES, talesFor } from './content/tales';
 import { openTale } from './ui/talePlayer';
 import { openCollection, announceTrophies } from './ui/collection';
 import { paperMapLeg, paperMapSticker } from './ui/paperMap';
-import { RIVER_FLOW, downstream, seaOf } from './content/rivers';
+import { downstream, flowOf, seaOf } from './content/rivers';
+import { FAR_RIVERS, RIVER_COUNTRIES, countryById, seaByName, type Country, type Sea } from './content/europe';
+import { sayHello } from './story/speech';
 import { TOURS } from './content/tours';
 import { playTour, activeTour } from './ui/tourPlayer';
 import { openParent, confirmDepart } from './ui/parent';
@@ -40,8 +43,9 @@ let crests: Record<string, store.CrestRec> = {};
 const KIND_LABEL: Record<string, [string, string]> = {
   state: ['联邦州', 'Bundesland'], river: ['河流', 'Fluss'], canal: ['运河', 'Kanal'], road: ['高速公路', 'Autobahn'], mountain: ['山脉', 'Gebirge'],
   peak: ['山峰', 'Berg'], city: ['城市', 'Stadt'], poi: ['地点', 'Ort'], confluence: ['两河相遇', 'Mündung'], animal: ['动物', 'Tier'],
+  country: ['国家', 'Land'], capital: ['首都', 'Hauptstadt'], sea: ['大海', 'Meer'],
 };
-const KIND_ICON: Record<string, string> = { state: '🗺️', river: '🌊', canal: '🚢', road: '🛣️', mountain: '⛰️', peak: '🏔️', city: '🏙️', poi: '📍', confluence: '💧', animal: '🐾' };
+const KIND_ICON: Record<string, string> = { state: '🗺️', river: '🌊', canal: '🚢', road: '🛣️', mountain: '⛰️', peak: '🏔️', city: '🏙️', poi: '📍', confluence: '💧', animal: '🐾', country: '🌍', capital: '⭐', sea: '🌊' };
 
 async function boot() {
   await ensureLogin();   // nothing of the app starts before this device has a token
@@ -219,6 +223,7 @@ async function boot() {
   // ---- feature card ----
   map.onSelect = (f) => {
     if (f) activeTour()?.pause();   // tapping something pauses the tour
+    endTrail();
     if (!f) { map.select(null); closeCard(); return; }
     map.select(f.id);
     openCard(f);
@@ -232,11 +237,16 @@ async function boot() {
     renderCrestCount();
   }
 
+  /** The river that led to the sea on the card stays lit until something else is opened. */
+  let trail: string | null = null;
+  const endTrail = () => { if (trail) { map.lit.delete(trail); trail = null; map.refreshPoints(); } };
+
   async function openCard(f: MapFeature) {
+    if (f.kind !== 'sea') endTrail();
     const card = $('card');
     card.hidden = false;
     card.dataset.feature = f.id;
-    const [kzh, kde] = KIND_LABEL[f.kind];
+    const [kzh, kde] = f.kind === 'sea' && (f.data as Sea).lake ? ['湖', 'See'] : f.kind === 'country' && (f.data as Country).level === 1 && f.id !== 'country:de' ? ['邻国', 'Nachbarland'] : KIND_LABEL[f.kind];
     const isState = f.kind === 'state';
     const st = isState ? (f.data as StateInfo) : null;
     const visited = map.visited.has(f.id);
@@ -253,11 +263,13 @@ async function boot() {
       ${talesFor(f.id).map((t) => `<button class="tale-btn" data-tale="${t.id}"><span class="tb-ico">📖</span><span><b>听完整故事</b><br>${esc(t.title.zh)} · ${esc(t.title.de)}</span></button>`).join('')}
       ${f.kind === 'animal' ? animalBlock(f.data as Animal) : ''}
       ${f.kind === 'river' ? riverFlowBlock(f.id.slice(6)) : ''}
+      ${f.kind === 'country' ? countryBlock(f.data as Country) : ''}
       ${f.facts ? `<div class="card-facts"><div data-say="zh">${esc(f.facts.zh)}</div><div class="de" data-say="de">${esc(f.facts.de)}</div></div>` : ''}
+      ${f.kind === 'sea' ? seaBlock(f.data as Sea) : ''}
       <div class="row">
         <button class="btn" data-act="read">🔊 ${lang === 'zh' ? '朗读' : 'Vorlesen'}</button>
         ${f.kind === 'animal' ? `<button class="btn ${visited ? 'done' : 'go'}" data-act="visit">${visited ? '✅ 看见过啦 · Gesehen' : '👀 我看见它了！'}</button><button class="btn" data-act="film">🎬 动物短片</button>` : ''}
-        ${f.kind === 'poi' || f.kind === 'city' || f.kind === 'peak'
+        ${f.kind === 'poi' || f.kind === 'city' || f.kind === 'peak' || f.kind === 'capital'
           ? `<button class="btn ${visited ? 'done' : 'go'}" data-act="visit">${visited ? '✅ 来过啦 · Waren hier' : '📍 我们到了！打卡'}</button>` : ''}
       </div>
       ${isState ? crestBlock(st!) : ''}
@@ -266,21 +278,38 @@ async function boot() {
       <h4>❓ 我的问题 · Meine Fragen</h4>
       <div id="ask-block"></div>
     `;
-    card.querySelector<HTMLButtonElement>('.card-close')!.onclick = () => { map.select(null); closeCard(); };
+    card.querySelector<HTMLButtonElement>('.card-close')!.onclick = () => { endTrail(); map.select(null); closeCard(); };
     card.querySelectorAll<HTMLButtonElement>('[data-tale]').forEach((b) => {
       b.onclick = () => { stopSpeaking(); openTale(TALES.find((t) => t.id === b.dataset.tale)!, lang); };
     });
+    // Flags, capitals, rivers and seas on a card lead to that place on the map.
+    card.querySelectorAll<HTMLButtonElement>('[data-go]').forEach((b) => b.onclick = () => {
+      const to = map.features.get(b.dataset.go!);
+      if (!to) return;
+      showLayer('europe');
+      if (to.kind === 'river') map.flyToSee(map.courseOf(to.id.slice(6)));
+      else if (to.kind === 'sea') map.flyToSee(f.kind === 'river' ? [...map.courseOf(f.id.slice(6)), to.at!] : [to.at!, project([10.4, 51])]);
+      else { const [x, y] = map.anchorOf(to); map.flyBeside(x, y, to.kind === 'capital' ? 1.6 : 0.8); }
+      if (f.kind === 'river' && to.kind === 'sea') { map.highlight(f.id, false); trail = f.id; }
+      map.select(to.id);
+      void openCard(to);
+    });
+    const helloBtn = card.querySelector<HTMLButtonElement>('[data-act=hello]');
+    if (helloBtn) helloBtn.onclick = () => { const h = (f.data as Country).hello!; void sayHello(h.word, h.tag); };
     const leafBtn = card.querySelector<HTMLButtonElement>('[data-act=leaf]');
     if (leafBtn) leafBtn.onclick = () => {
       const id = f.id.slice(6);
       closeCard(); map.select(null);
       const names = (r: string) => map.features.get('river:' + r)?.name.zh ?? r;
       speak(`小叶子船放进${names(id)}啦，看它漂到哪里！`, 'zh', 3);
+      if (RIVER_COUNTRIES[downstream(id).at(-1)!]?.length) showLayer('europe');
       map.leafBoat(id, (r) => { if (r !== id) { toast(`🍃 漂进了${names(r)}！`); speak(`漂进了${names(r)}！`, 'zh', 2); } }, () => {
         const sea = seaOf(id);
         const msg = sea ? `🌊 小叶子船漂进了${sea.zh}！` : '🍃 小叶子船漂到了河的尽头！';
         toast(msg); speak(msg.slice(2), 'zh', 3);
-      });
+        const s = seaByName(sea);
+        if (s) { map.highlight('sea:' + s.id); setTimeout(() => map.lit.delete('sea:' + s.id), 4000); }
+      }, (c) => { toast(`${c.flag} 漂到${c.name.zh}啦！`); void speak(`漂到${c.name.zh}啦！`, 'zh', 2); });
     };
     // Read the whole card aloud (names, facts, crest story, river path, status…).
     card.querySelector<HTMLButtonElement>('[data-act=read]')!.onclick = () => {
@@ -455,12 +484,36 @@ function animalBlock(a: Animal) {
 }
 
 let toastTimer = 0;
+const flagBtn = (c: Country) => `<button class="flag-btn" data-go="country:${c.id}"><span>${c.flag}</span>${esc(c.name.zh)}</button>`;
+const goBtn = (id: string, icon: string, t: { zh: string; de: string }) => `<button class="btn go-btn" data-go="${id}">${icon} ${esc(t.zh)} · ${esc(t.de)}</button>`;
+/** A country's card: capital, greeting, what ties it to Germany, one fun fact, highest mountain, rivers. */
+function countryBlock(c: Country) {
+  const row = (icon: string, t: { zh: string; de: string }) => `<div class="an-row"><span>${icon}</span><div><div data-say="zh">${esc(t.zh)}</div><div class="de" data-say="de">${esc(t.de)}</div></div></div>`;
+  const map = (window as unknown as { __map: MapView }).__map;
+  const rivers = Object.entries(RIVER_COUNTRIES).filter(([, l]) => l.includes(c.id)).map(([id]) => map.features.get('river:' + id)!).filter(Boolean);
+  return `<div class="row">${goBtn(c.id === 'de' ? 'city:berlin' : 'capital:' + c.id, '⭐ 首都', c.capital.name)}
+    ${c.hello ? `<button class="btn go-btn" data-act="hello">👋 ${esc(c.hello.word)}<small>${esc(c.hello.lang.zh)}的“你好” · ${esc(c.hello.lang.de)}</small></button>` : ''}</div>
+    ${c.link ? row('🔗', c.link) : ''}${row('💡', c.fun)}
+    ${c.top ? row('🏔️', { zh: `最高的山：${c.top.name.zh}，${c.top.m} 米`, de: `Höchster Berg: ${c.top.name.de}, ${c.top.m} m` }) : ''}
+    ${rivers.length ? `<div class="row">${rivers.map((r) => `<button class="flag-btn" data-go="${r.id}"><span>🌊</span>${esc(r.name.zh)}</button>`).join('')}</div>` : ''}`;
+}
+/** Which rivers end in this sea. */
+function seaBlock(s: Sea) {
+  const map = (window as unknown as { __map: MapView }).__map;
+  const ids = ['rhein', 'donau', 'elbe', 'weser', 'oder', 'ems', ...FAR_RIVERS.map((r) => r.id)].filter((id) => seaByName(flowOf(id)?.sea)?.id === s.id);
+  return ids.length ? `<div class="flow-line" data-say="zh">流进这里的河 · Flüsse</div><div class="row">${ids.map((id) => `<button class="flag-btn" data-go="river:${id}"><span>🌊</span>${esc(map.features.get('river:' + id)?.name.zh ?? id)}</button>`).join('')}</div>` : '';
+}
+
 function riverFlowBlock(id: string) {
   const chain = downstream(id);
   const sea = seaOf(id);
   const name = (r: string) => (window as unknown as { __map: MapView }).__map.features.get('river:' + r)?.name.zh ?? r;
-  const story = RIVER_FLOW[id]?.story;
+  const story = flowOf(id)?.story;
+  const lands = (RIVER_COUNTRIES[id] ?? []).map((c) => countryById(c)!);
+  const s = seaByName(sea);
   return `<div class="flow-line" data-say="zh">💧 ${chain.map(name).join(' → ')}${sea ? ` → 🌊 ${sea.zh}` : ''}</div>
+    ${s ? `<button class="btn leaf-btn sea-btn" data-go="sea:${s.id}">🌊 看看${s.name.zh}在哪里 · Wo ist ${id === 'elbe' || !/Meer|Atlantik|Ärmelkanal/.test(s.name.de) ? 'die' : /Meer/.test(s.name.de) ? 'das' : 'der'} ${s.name.de.replace(/^Schwarzes/, 'Schwarze')}?</button>` : ''}
+    ${lands.length > 1 ? `<div class="flag-row">${lands.map(flagBtn).join('')}</div>` : ''}
     ${story ? `<div class="card-facts"><div data-say="zh">${story.zh}</div><div class="de" data-say="de">${story.de}</div></div>` : ''}
     <button class="btn leaf-btn" data-act="leaf">🍃 放一只小叶子船，看它漂到哪里</button>`;
 }

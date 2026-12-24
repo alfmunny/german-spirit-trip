@@ -69,6 +69,10 @@ export function preferredVoice(lang: 'zh' | 'de') {
 export function setPreferredVoice(lang: 'zh' | 'de', uri: string) {
   try { uri ? localStorage.setItem(PREF_KEY(lang), uri) : localStorage.removeItem(PREF_KEY(lang)); } catch { /* private mode */ }
 }
+/** Parent choice "system": leave the voice to the device. Safari on iPad does not list every
+ *  downloaded voice (e.g. Premium "Yue"), but an utterance with only a language may still be
+ *  read with the voice picked in Settings → Accessibility → Spoken Content → Voices. */
+export const SYSTEM_VOICE = 'system';
 function pickVoice(lang: 'zh' | 'de') {
   const pool = voicesFor(lang);
   const pref = preferredVoice(lang);
@@ -107,10 +111,11 @@ export function speak(text: string, lang: 'zh' | 'de', estimateSec: number): Pro
       // Guard: never wait much longer than the text should take.
       guard = setTimeout(finish, (estimateSec * 1.8 + 2) * 1000);
       if (!synth || muted) { timerFinish(); return; }
-      const v = pickVoice(lang);
+      const system = preferredVoice(lang) === SYSTEM_VOICE;
+      const v = system ? undefined : pickVoice(lang);
       // Never hand Chinese (or German) text to a voice of another language: if the device
       // has no voice for it, stay silent and let the subtitles carry the sentence.
-      if (!v && voices.length) { console.warn(`[speech] no ${lang} voice on this device`); timerFinish(); return; }
+      if (!system && !v && voices.length) { console.warn(`[speech] no ${lang} voice on this device`); timerFinish(); return; }
       try {
         const u = new SpeechSynthesisUtterance(text);
         u.lang = lang === 'zh' ? 'zh-CN' : 'de-DE';
@@ -147,6 +152,20 @@ export function speak(text: string, lang: 'zh' | 'de', estimateSec: number): Pro
     a.src = url;
     a.play().catch(() => { if (interruptCurrent === interrupt) void webSpeech(); });
   });
+}
+
+/** A greeting in another language, if the device has a voice for it (iPads have most of them). */
+export async function sayHello(word: string, tag: string) {
+  stopSpeaking();
+  if (!synth || muted) return;
+  await voicesReady();
+  const base = tag.slice(0, 2);
+  const v = voices.find((x) => x.lang.replace('_', '-') === tag) ?? voices.find((x) => x.lang.startsWith(base) && !NOVELTY.test(`${x.name} ${x.voiceURI}`));
+  if (!v) { console.warn(`[speech] no ${tag} voice on this device`); return; }
+  await new Promise((r) => setTimeout(r, 120));
+  const u = new SpeechSynthesisUtterance(word);
+  u.lang = v.lang; u.voice = v; u.rate = 0.85;
+  synth.speak(u);
 }
 
 export function stopSpeaking() { interruptCurrent?.(); try { synth?.cancel(); audioEl?.pause(); } catch { /* ignore */ } }

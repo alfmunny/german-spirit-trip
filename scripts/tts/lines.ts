@@ -10,6 +10,7 @@ import { LEGS } from '../../src/content/legs';
 import { CITIES, POIS, MOUNTAINS, RIVER_INFO, STATES } from '../../src/content/geo';
 import { CHARACTERS } from '../../src/content/characters';
 import { CLUES } from '../../src/content/quests';
+import { COUNTRIES, FAR_MOUNTAINS, FAR_PEAKS, FAR_RIVERS, GERMANY, SEAS } from '../../src/content/europe';
 import { RIVER_FLOW } from '../../src/content/rivers';
 import { MOMENTS } from '../../src/content/moments';
 import { SHOTS } from '../../src/ui/intro';
@@ -18,7 +19,7 @@ export interface Line { group: string; lang: 'zh' | 'de'; text: string }
 type Bi = { zh: string; de: string };
 
 /** In generation order: opening, the Germany flight, chapters, then the rest. */
-export const GROUPS = ['intro', 'tour', 'leg', 'cards', 'tales', 'legends', 'works', 'people', 'clues', 'moments', 'history', 'animals'] as const;
+export const GROUPS = ['intro', 'tour', 'leg', 'cards', 'tales', 'legends', 'works', 'people', 'clues', 'moments', 'history', 'animals', 'europe'] as const;
 
 export function collect(): Line[] {
   const out: Line[] = [];
@@ -63,6 +64,11 @@ export function collect(): Line[] {
 
   for (const a of ANIMALS) { add('animals', a.name); walk('animals', { h: a.home, s: a.story, w: a.winter }); }
   for (const s of ANIMAL_STEPS) add('animals', s.text);
+
+  for (const c of [GERMANY, ...COUNTRIES]) { add('europe', c.name); add('europe', c.capital.name); add('europe', c.link); add('europe', c.fun); }
+  for (const x of [...SEAS, ...FAR_MOUNTAINS]) { add('europe', x.name); add('europe', x.facts); }
+  for (const x of FAR_PEAKS) { add('europe', x.name); add('europe', { zh: `海拔 ${x.m} 米。${x.fun?.zh ?? ''}`, de: `${x.m} m hoch. ${x.fun?.de ?? ''}`.trim() }); }
+  for (const x of FAR_RIVERS) { add('europe', x.name); add('europe', x.flow.story); }
 
   // Drop duplicates (same language + text), keep the first (most important) group.
   const seen = new Set<string>();
