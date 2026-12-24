@@ -28,6 +28,9 @@ import { addLayerAction, mountLayers, showLayer } from './ui/layers';
 import type { Animal } from './content/animals';
 import { ANIMAL_SVG } from './ui/animalFigures';
 import './ui/animals.css';
+// Not loaded on demand: after an update the still open app would ask for a file that is gone.
+import { openHistoryFilm, FILMS } from './ui/historyFilm';
+import { ANIMAL_FILM } from './content/animalFilm';
 import { openGames } from './games/hub';
 import { ensureLogin, recheckLogin } from './ui/login';
 import { initAsk, renderAskBlock } from './ui/ask';
@@ -171,7 +174,6 @@ async function boot() {
     if (player.isPlaying) player.pause();
     activeTour()?.stop(); closeCard(); map.stopLeaf(); map.select(null);
     const d = (e as CustomEvent<{ actor?: string; back?: () => void } | null>).detail ?? {};
-    const { openHistoryFilm, FILMS } = await import('./ui/historyFilm');
     openHistoryFilm(map, lang, () => closeCard(), FILMS[film], { actor: d.actor, onClose: d.back });
   };
   window.addEventListener('besi:history', openPast('history'));
@@ -182,7 +184,6 @@ async function boot() {
   window.addEventListener('besi:animals', async () => {
     if (player.isPlaying) player.pause();
     activeTour()?.stop(); closeCard(); map.stopLeaf(); map.select(null);
-    const [{ openHistoryFilm }, { ANIMAL_FILM }] = await Promise.all([import('./ui/historyFilm'), import('./content/animalFilm')]);
     showLayer('animal');
     openHistoryFilm(map, lang, () => closeCard(), ANIMAL_FILM);
   });

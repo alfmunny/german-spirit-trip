@@ -147,10 +147,20 @@ export function speak(text: string, lang: 'zh' | 'de', estimateSec: number): Pro
     synth?.cancel();
     audioEl ??= new Audio();
     const a = audioEl;
-    a.onended = () => { if (interruptCurrent === interrupt) finish(); };
-    a.onerror = () => { if (interruptCurrent === interrupt) void webSpeech(); };   // missing file → iPad voice
+    let gaveUp = false;
+    const mine = () => !gaveUp && interruptCurrent === interrupt;
+    const other = () => { if (!mine()) return; gaveUp = true; clearTimeout(guard); a.pause(); void webSpeech(); };   // the iPad voice
+    a.onended = () => { if (mine()) finish(); };
+    a.onerror = other;                                      // missing file
+    guard = setTimeout(other, 5000);                        // weak network: don't let a story wait for its clip
+    a.onplaying = () => {
+      if (!mine()) return;
+      clearTimeout(guard);
+      // Something stopped the sound (a call, Siri): go on after the time the clip should take.
+      guard = setTimeout(() => { if (mine()) finish(); }, ((Number.isFinite(a.duration) ? a.duration : estimateSec * 1.8) + 3) * 1000);
+    };
     a.src = url;
-    a.play().catch(() => { if (interruptCurrent === interrupt) void webSpeech(); });
+    a.play().catch(other);
   });
 }
 
