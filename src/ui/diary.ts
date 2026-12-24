@@ -111,7 +111,7 @@ const MSG: Record<string, string> = {
 
 export function initDiary(o: { map: MapView; lang: () => Lang }) {
   const btn = document.createElement('button');
-  btn.id = 'btn-diary'; btn.className = 'chip'; btn.textContent = '📖 日记';
+  btn.id = 'btn-diary'; btn.className = 'chip'; btn.innerHTML = '📖 <span class="txt">日记</span>'; btn.setAttribute('aria-label', '日记');
   btn.onclick = () => void openDiary(o, dayOf(Date.now()));
   document.getElementById('btn-plan')!.after(btn);
 }
