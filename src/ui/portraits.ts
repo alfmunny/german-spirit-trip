@@ -291,6 +291,38 @@ export const REAL_PORTRAITS: Record<string, { file: string; caption: { zh: strin
     file: 'portraits/schiller-graff-1786.jpg',
     caption: { zh: '安东·格拉夫 1786 年开始画的席勒，那时他 27 岁左右。（公有领域）', de: 'Schiller, gemalt von Anton Graff, ab 1786 (gemeinfrei).' },
   },
+  'person:gutenberg': {
+    file: 'portraits/gutenberg.jpg',
+    caption: { zh: "尼古拉·德·拉梅森在 17 世纪刻的古腾堡像。古腾堡真正长什么样，其实没人知道。（公有领域）", de: "Gutenberg, Kupferstich von Nicolas de Larmessin, 17. Jh. – wie er wirklich aussah, weiß niemand (gemeinfrei)." },
+  },
+  'person:luther': {
+    file: 'portraits/luther.jpg',
+    caption: { zh: "老卢卡斯·克拉纳赫 1528 年画的路德，这幅画就在科堡城堡里！（公有领域）", de: "Luther, gemalt von Lucas Cranach d. Ä., 1528 – das Bild hängt auf der Veste Coburg (gemeinfrei)." },
+  },
+  'person:lessing': {
+    file: 'portraits/lessing.jpg',
+    caption: { zh: "安东·格拉夫 1771 年画的莱辛。（公有领域）", de: "Lessing, gemalt von Anton Graff, 1771 (gemeinfrei)." },
+  },
+  'person:grimm': {
+    file: 'portraits/grimm.jpg',
+    caption: { zh: "伊丽莎白·耶里绍-鲍曼 1855 年画的格林兄弟。（公有领域）", de: "Die Brüder Grimm, gemalt von Elisabeth Jerichau-Baumann, 1855 (gemeinfrei)." },
+  },
+  'person:busch': {
+    file: 'portraits/busch.jpg',
+    caption: { zh: "1860 年的照片，那时布施 28 岁。（公有领域）", de: "Wilhelm Busch, Foto von Edgar Hanfstaengl, 1860 (gemeinfrei)." },
+  },
+  'person:bach': {
+    file: 'portraits/bach.jpg',
+    caption: { zh: "埃利亚斯·戈特洛布·豪斯曼 1748 年画的巴赫，他手里拿着一张乐谱。（公有领域）", de: "Bach, gemalt von Elias Gottlob Haußmann, 1748 – mit einem Notenblatt in der Hand (gemeinfrei)." },
+  },
+  'person:beethoven': {
+    file: 'portraits/beethoven.jpg',
+    caption: { zh: "约瑟夫·卡尔·施蒂勒 1820 年画的贝多芬，他正在写《庄严弥撒》。（公有领域）", de: "Beethoven, gemalt von Joseph Karl Stieler, 1820 (gemeinfrei)." },
+  },
+  'person:mendelssohn': {
+    file: 'portraits/mendelssohn.jpg',
+    caption: { zh: "爱德华·马格努斯 1846 年画的门德尔松。（公有领域）", de: "Mendelssohn, gemalt von Eduard Magnus, 1846 (gemeinfrei)." },
+  },
 };
 
 export const FIGURES: Record<string, string> = {
