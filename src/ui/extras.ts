@@ -1,3 +1,5 @@
+import { questionsFor } from '../content/questions';
+import { openQuiz, getQuizDone } from './quiz';
 // Demo screens added 2026-12-23: characters (人物), trip plan + photo treasure hunt (行程寻宝),
 // and the parent pass (长按 + 家长密码). Local only (IndexedDB); the AI photo check and
 // the iPhone tracker need the server (see docs/ARCHITECTURE.md 1.7, 8.6).
@@ -180,6 +182,7 @@ export async function openPlan(onPages: (p: number[]) => void, onFly: (placeId: 
   m.hidden = false;
   const finds = await getFinds();
   const pending = await getPending();
+  const quizDone = await getQuizDone();
   const dayPass = await getDayPass();
   const moments = await getMoments();
   const custom = await getCustom();
@@ -201,6 +204,7 @@ export async function openPlan(onPages: (p: number[]) => void, onFly: (placeId: 
           <small>${esc(d.stay.zh)}</small>
           ${dayPass[d.date] ? '<em class="passed">家长放行</em>' : ''}
         </div>
+        ${d.dayTask.includes('quiz') && d.chapter && questionsFor(d.chapter).length ? `<button class="btn quiz-go ${quizDone[d.chapter] ? 'done' : ''}" data-quiz="${d.chapter}">🎯 闯关：守书人的 ${questionsFor(d.chapter).length} 个问题${quizDone[d.chapter] ? ' ✓' : ''}</button>` : ''}
         ${clues.map((c) => clueRow(c, finds[c.id], !!pending[c.id])).join('')}
         <div class="moments" data-day="${d.date}"><span class="m-head">${d.date === '2026-12-24' ? '👫 朋友家试玩夜' : '👫 和朋友'}</span>${dayMoments(d.date).map((mo) => `<button class="moment ${moments[d.date]?.[mo.id] ? 'done' : ''}" data-id="${mo.id}" aria-label="${esc(mo.label.zh)}"><span class="mo-ico">${mo.icon}</span><span class="mo-t">${esc(mo.label.zh)}</span>${moments[d.date]?.[mo.id] ? '<span class="mo-ok">✓</span>' : ''}</button>`).join('')}<button class="moment add" aria-label="自己加一个任务"><span class="mo-ico">＋</span><span class="mo-t">自己加</span></button></div>
       </section>`;
@@ -244,6 +248,10 @@ export async function openPlan(onPages: (p: number[]) => void, onFly: (placeId: 
         refresh();
       };
     });
+  });
+  m.querySelectorAll<HTMLButtonElement>('[data-quiz]').forEach((b) => b.onclick = () => {
+    m.hidden = true; stopSpeaking();
+    openQuiz(Number(b.dataset.quiz), 'zh', async () => { await refresh(); });
   });
   const reviewBtn = m.querySelector<HTMLButtonElement>('[data-act=review]');
   if (reviewBtn) reviewBtn.onclick = async () => {

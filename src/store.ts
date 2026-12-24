@@ -41,7 +41,7 @@ const rawSet = (key: string, v: unknown) => tx('kv', 'readwrite', (s) => s.put(v
 // Progress keys are snapshotted before every change, so a parent can undo step by step
 // or go back to how a day started. Photos, recordings, drawings and notes are separate
 // and are never touched by a rollback.
-export const PROGRESS_KEYS = ['pages', 'pagePass', 'clueFinds', 'dayPass', 'moments', 'crests', 'visits', 'broomCue', 'cluePending'] as const;
+export const PROGRESS_KEYS = ['pages', 'pagePass', 'clueFinds', 'dayPass', 'moments', 'crests', 'visits', 'broomCue', 'cluePending', 'legIdx', 'quizDone'] as const;
 const LABEL: Record<string, string> = {
   pages: '书页', pagePass: '家长放行书页', clueFinds: '线索', dayPass: '家长放行一天', moments: '和朋友任务',
   crests: '州徽', visits: '打卡', broomCue: '小扫的位置',

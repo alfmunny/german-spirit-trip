@@ -11,7 +11,8 @@ Family road-trip game for kids (6 and 2) on iPad: an illustrated, clickable Germ
 Two sessions work at the same time. Stay in your lane so nobody overwrites the other:
 
 - **Terminal (Claude Code on the Mac):** server and ask-AI, `docs/DEPLOY-V1.md` S1–S5. Work on your **own branch made from `claude/project-thread-chxzxz`**. Owns `server/`, `fly.toml`, `Dockerfile`, the ask panel (`src/ui/ask*`), `src/db/`, `src/sync/`, `src/api*`. Skip S3b and section 7 (no generated voices in v1). Do not edit story content.
-- **Project thread (Claude on the web):** story and character content only, pushed in small commits to `claude/project-thread-chxzxz`. Owns `src/content/tales.ts`, `legends.ts`, `works.ts`, `lives.ts`, `characters.ts`, and the story player `src/ui/talePlayer.ts`.
+- **Project thread (Claude on the web):** story and character content only, pushed in small commits to `claude/project-thread-chxzxz`. Owns `src/content/tales.ts`, `legends.ts`, `works.ts`, `lives.ts`, `characters.ts`, `legs.ts`, `questions.ts`, `quests.ts`, the story player `src/ui/talePlayer.ts`, the quiz `src/ui/quiz.ts`, and collection/achievements UI.
+- Hook between the two: content screens fire `window.dispatchEvent(new CustomEvent('besi:ask', { detail: { featureId, kind, text: {zh, de} }, cancelable: true }))` when the child taps ❓. The ask panel should listen for it and call `preventDefault()` when it opens (otherwise the screen just reads the words aloud).
 - Shared files (`src/main.ts`, `src/style.css`, `src/ui/extras.ts`): keep edits small; merge `claude/project-thread-chxzxz` into your branch often (`git fetch origin claude/project-thread-chxzxz && git merge FETCH_HEAD`).
 - Voice in v1 = the device's own voices (female Premium/Enhanced preferred, picker on the parent page). No ElevenLabs key needed.
 

@@ -85,6 +85,18 @@ export class StoryPlayer {
     this.place();
   }
 
+  /** Switch to another leg (chapter): broom goes to its start, nothing plays. */
+  setLeg(leg: Leg) {
+    this.pause();
+    this.leg = leg;
+    this.pts = projectLine(leg.path);
+    this.map.clearLit();
+    this.map.setRoute(leg.path, 0);
+    this.cue = -1;
+    this.t = this.from = this.to = 0;
+    this.place();
+  }
+
   get cueCount() { return this.leg.cues.length; }
   get legInfo() { return this.leg; }
 
